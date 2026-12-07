@@ -65,7 +65,7 @@ describe("cutout api", () => {
   const start = async (gen: any) => { const s = makeServer(new Store(mkdtempSync(join(tmpdir(), "mc-"))), "web", "", {}, { store: new CutoutStore(mkdtempSync(join(tmpdir(), "cu-"))), gen }); await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok)); return [s, `http://127.0.0.1:${(s.address() as AddressInfo).port}`] as const; };
   beforeAll(async () => { [cs, cb] = await start({ generate: async () => stand }); [ns, nb] = await start(null); });
   afterAll(() => { cs.close(); ns.close(); });
-  const put = (b: string, path: string, body: Buffer | string, type = "image/png") => fetch(b + path, { method: "PUT", headers: { "content-type": type }, body });
+  const put = (b: string, path: string, body: Buffer | string, type = "image/png") => fetch(b + path, { method: "PUT", headers: { "content-type": type }, body: body as any });
   const png = encodePng(figure());
 
   it("uploads a view, chops it, and returns it with its parts", async () => {

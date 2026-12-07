@@ -27,6 +27,20 @@ export function buildMcp(api: string): McpServer {
       const r = cleanSheet(decodePng(readFileSync(path)), { frames, speck, gap, defringe });
       writeFileSync(o ?? path, encodePng(r.image)); return out({ written: o ?? path, ...r.report });
     });
+  const raw = async (path: string, method: string, body: Buffer) => {
+    const r = await fetch(api + path, { method, headers: { "content-type": "image/png" }, body: new Uint8Array(body) });
+    const j: any = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`); return j;
+  };
+  const view = z.enum(["side", "front_diag", "front", "back_diag", "back"]), id = z.string(), dir = z.enum(["e", "se", "s", "sw", "w", "nw", "n", "ne"]);
+  s.tool("import_view", "Add one view of a character's cutout from a PNG on disk. Views: side, front_diag, front, back_diag, back (west directions are mirrors).", { id, view, path: z.string() },
+    async ({ id, view, path }) => { const { readFileSync } = await import("node:fs"); return out(await raw(`/cutouts/${id}/views/${view}`, "PUT", readFileSync(path))); });
+  s.tool("chop_character", "Auto-chop an imported view into 10 body parts with joints. Returns the parts and warnings; the user can drag joints in the editor.", { id, view }, async ({ id, view }) => out(await call(`/cutouts/${id}/chop?view=${view}`, "POST")));
+  s.tool("generate_views", "Generate another view from the front view with the image AI (needs GEMINI_API_KEY on the server).", { id, view }, async ({ id, view }) => out(await call(`/cutouts/${id}/generate-views?view=${view}`, "POST")));
+  s.tool("set_cutout", "Save the cutout JSON (parts, joints, animation numbers). Writes only the cutout, never the character stats.", { id, cutout: ch }, async ({ id, cutout }) => out(await call(`/cutouts/${id}`, "PUT", cutout)));
+  s.tool("get_cutout", "Get a character's cutout JSON (views, parts, pivots, animation numbers).", { id }, async ({ id }) => out(await call(`/cutouts/${id}`)));
+  s.tool("get_animation", "Get the generated keyframes for one animation and direction. Names: idle, walk, run, crawl, dodge, hurt, death, attack_melee.", { id, name: z.enum(["idle", "walk", "run", "crawl", "dodge", "hurt", "death", "attack_melee"]), dir }, async ({ id, name, dir }) => out(await call(`/cutouts/${id}/animation?name=${name}&dir=${dir}`)));
+  s.tool("check_cutout", "Check a cutout: joint gaps, missing views, weapon arm reach.", { id }, async ({ id }) => out(await call(`/cutouts/${id}/check`)));
+  s.tool("export_cutout", "Export parts and keyframes for the game into a folder on the server's machine.", { id, out: z.string() }, async ({ id, out: o }) => out(await call(`/cutouts/${id}/export`, "POST", { out: o })));
   return s;
 }
 
