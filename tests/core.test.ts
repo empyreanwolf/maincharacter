@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import Ajv from "ajv/dist/2020.js";
 import schema from "../schema/character.schema.json" with { type: "json" };
-import { allPresets, derive, gunPose, ranger, rigCheck, scout, validate } from "../src/index.js";
+import { allPresets, derive, gunPose, meleePose, ranger, rigCheck, scout, validate } from "../src/index.js";
 
 describe("characters", () => {
   it("presets are valid in code and in the JSON schema", () => {
@@ -33,5 +33,23 @@ describe("characters", () => {
   it("derived numbers", () => {
     const d = derive(ranger()); expect(d.dodge_distance).toBe(90); expect(d.seconds_to_cross_1000px.walk).toBeCloseTo(7.14, 1);
     expect(derive(scout()).seconds_to_cross_1000px.run).toBeLessThan(d.seconds_to_cross_1000px.run);
+  });
+  it("old guns without kind still validate as gun", () => {
+    for (const c of allPresets()) { expect(c.guns.every((g) => g.kind === undefined)).toBe(true); expect(validate(c)).toEqual([]); expect(rigCheck(c).ok).toBe(true); }
+    const c: any = ranger(); delete c.guns[0].muzzle; expect(validate(c).join("\n")).toContain("/guns/0/muzzle must be [x, y]");
+  });
+  it("melee needs a tip in front of the grip", () => {
+    const c: any = ranger(); c.guns.push({ id: "sword", kind: "melee", grip: [10, 20], tip: [5, 18] });
+    expect(validate(c)).toEqual([]);
+    const r = rigCheck(c); expect(r.ok).toBe(false); expect(r.issues.map((i) => i.msg).join("\n")).toContain("tip must be in front");
+    c.guns[c.guns.length - 1].tip = [30, 18]; expect(rigCheck(c).ok).toBe(true);
+    delete c.guns[c.guns.length - 1].tip; expect(validate(c).join("\n")).toContain("tip must be [x, y]");
+  });
+  it("melee swing sweeps the tip across the arc", () => {
+    const c: any = ranger(); c.guns.push({ id: "sword", kind: "melee", grip: [10, 20], tip: [30, 18], arc: 120 });
+    const g = c.guns[c.guns.length - 1], deg = Math.PI / 180;
+    const a = meleePose(c, g, 0, 0), b = meleePose(c, g, 0, 1), m = meleePose(c, g, 0, 0.5);
+    expect(a.angle).toBeCloseTo(-60 * deg, 6); expect(b.angle).toBeCloseTo(60 * deg, 6); expect(m.angle).toBeCloseTo(0, 6);
+    expect(a.hand).toEqual(b.hand); expect(a.tip[1]).toBeLessThan(b.tip[1]);
   });
 });

@@ -185,8 +185,7 @@
     "type": "object",
     "required": [
      "id",
-     "grip",
-     "muzzle"
+     "grip"
     ],
     "additionalProperties": false,
     "properties": {
@@ -209,8 +208,26 @@
       "maxItems": 2,
       "items": {
        "type": "number"
-      },
-      "description": "where bullets leave, same coordinates"
+      }
+     },
+     "tip": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "number"
+      }
+     },
+     "kind": {
+      "enum": [
+       "gun",
+       "melee"
+      ]
+     },
+     "arc": {
+      "type": "number",
+      "minimum": 10,
+      "maximum": 270
      }
     }
    }
