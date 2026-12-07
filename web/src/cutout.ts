@@ -1,0 +1,99 @@
+/** The Cutout tab: drop views, chop, drag joints, preview every animation in every direction, check, export. */
+import { ANIM_NAMES, DIRS, VIEWS, generateAnimation, nearestView, presetParams, sampleAnimation, type AnimName, type AnimParams, type Character, type Cutout, type Dir, type Part, type View } from "../../src/index.js";
+
+type Kid = Node | string | null;
+function el(tag: string, props: Record<string, any> = {}, ...kids: Kid[]): HTMLElement {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (k === "on") for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn as any); else if (k === "class") e.className = v; else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, String(v)); }
+  for (const kid of kids) if (kid != null) e.append(kid);
+  return e;
+}
+async function call(path: string, method = "GET", body?: unknown, png = false) {
+  const r = await fetch(path, { method, headers: { "content-type": png ? "image/png" : "application/json" }, body: body === undefined ? undefined : png ? (body as ArrayBuffer) : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error ?? r.statusText); return j;
+}
+const Z = 4, PZ = 3;
+
+export function mountCutout(root: HTMLElement, getChar: () => Character | null) {
+  let cut: Cutout | null = null, id = "", view: View = "front", anim: AnimName = "walk", dir: Dir = "e", t0 = performance.now(), bust = Date.now();
+  const imgs = new Map<string, HTMLImageElement>();
+  const imageFor = (v: View) => { const k = `${id}/${v}/${bust}`; let i = imgs.get(k); if (!i) { i = new Image(); i.src = `/cutouts/${id}/views/${v}?t=${bust}`; imgs.set(k, i); } return i; };
+  const say = (t: string, cls = "") => { const s = root.querySelector(".cut-status"); if (s) { s.textContent = t; s.className = "cut-status " + cls; } };
+  const params = (c: Character): Record<AnimName, AnimParams> => ({ ...presetParams(c), ...(cut?.params ?? {}) }) as Record<AnimName, AnimParams>;
+  const save = async () => { if (!cut) return; await call(`/cutouts/${id}`, "PUT", cut); await checks(); };
+
+  async function load() {
+    const c = getChar(); if (!c) { root.replaceChildren(el("div", { class: "hint" }, "Pick a character first.")); return; }
+    id = c.id; bust = Date.now(); const have: string[] = await call("/cutouts").catch(() => []); cut = have.includes(id) ? await call(`/cutouts/${id}`).catch(() => null) : null;
+    render();
+    await checks();
+  }
+  async function checks() {
+    const box = root.querySelector(".checks"); if (!box) return;
+    if (!cut) { box.replaceChildren(el("div", { class: "hint" }, "No cutout yet: drop a view above.")); return; }
+    try {
+      const r = await call(`/cutouts/${id}/check`);
+      box.replaceChildren(el("div", { class: r.ok ? "ok cut-ok" : "err cut-ok" }, r.ok ? "Checks pass" : "Fix the errors below"), ...r.issues.map((i: any) => el("div", { class: `cut-issue ${i.level === "error" ? "err" : "warn"}` }, i.msg)));
+    } catch (e) { box.replaceChildren(el("div", { class: "hint" }, "No cutout yet: drop a view above.")); }
+  }
+  async function upload(v: View, f: File) {
+    try { say("uploading…"); await call(`/cutouts/${id}/views/${v}`, "PUT", await f.arrayBuffer(), true); const r = await call(`/cutouts/${id}/chop?view=${v}`, "POST"); view = v; say(r.warnings.length ? r.warnings.join("; ") : "chopped", r.warnings.length ? "warn" : "ok"); await load(); }
+    catch (e) { say((e as Error).message, "err"); await load(); }
+  }
+
+  function stage(): HTMLElement {
+    const box = el("div", { class: "stage" }); const v = cut?.views[view]; if (!v) return el("div", { class: "hint" }, `No ${view} view yet.`);
+    const im = imageFor(view); im.className = "stage-img"; (im as HTMLElement).style.width = "auto"; box.append(im);
+    const place = () => { const w = im.naturalWidth * Z; im.style.width = w + "px"; };
+    if (im.complete) place(); else im.addEventListener("load", place, { once: true });
+    for (const p of v.parts) {
+      box.append(el("div", { class: "box", title: p.name, style: `left:${p.rect.x * Z}px;top:${p.rect.y * Z}px;width:${p.rect.w * Z}px;height:${p.rect.h * Z}px` }));
+      const dot = el("div", { class: "joint", "data-part": p.name, title: `${p.name} joint`, style: `left:${p.pivot[0] * Z}px;top:${p.pivot[1] * Z}px` });
+      dot.addEventListener("pointerdown", (e) => { (e as PointerEvent).preventDefault(); dot.setPointerCapture((e as PointerEvent).pointerId); });
+      dot.addEventListener("pointermove", (e) => { if (!dot.hasPointerCapture((e as PointerEvent).pointerId)) return; const r = box.getBoundingClientRect(); const x = Math.round(((e as PointerEvent).clientX - r.left) / Z), y = Math.round(((e as PointerEvent).clientY - r.top) / Z); p.pivot = [x, y]; dot.style.left = x * Z + "px"; dot.style.top = y * Z + "px"; });
+      dot.addEventListener("pointerup", async (e) => { dot.releasePointerCapture((e as PointerEvent).pointerId); await save().catch((x) => say(x.message, "err")); });
+      box.append(dot);
+    }
+    return box;
+  }
+
+  function render() {
+    const c = getChar()!;
+    const slots = VIEWS.map((v) => {
+      const inp = el("input", { type: "file", accept: "image/png", "data-view": v }) as HTMLInputElement;
+      inp.addEventListener("change", () => { const f = inp.files?.[0]; if (f) void upload(v, f); });
+      return el("div", { class: "slot" + (v === view ? " sel" : ""), "data-view": v },
+        el("div", { class: "inline" }, el("b", {}, v.replace("_", " ")), cut?.views[v] ? el("span", { class: "ok" }, "✓") : el("span", { class: "hint" }, "empty")), inp,
+        el("div", { class: "inline" }, el("button", { on: { click: () => { view = v; render(); void checks(); } } }, "Edit"), el("button", { on: { click: async () => { try { say("generating…"); await call(`/cutouts/${id}/generate-views?view=${v}`, "POST"); say("generated", "ok"); await load(); } catch (e) { say((e as Error).message, "err"); } } } }, "Generate")));
+    });
+    const p = params(c)[anim];
+    const num = (k: keyof AnimParams) => { const i = el("input", { type: "number", step: "0.05", value: String(p[k]), "data-param": k }) as HTMLInputElement; i.addEventListener("change", async () => { if (!cut) return; cut.params = { ...cut.params, [anim]: { ...p, [k]: Number(i.value) } }; await save().catch((x) => say(x.message, "err")); render(); }); return el("label", {}, k + " ", i); };
+    const pick = (opts: readonly string[], cur: string, on: (v: string) => void, name: string) => { const s = el("select", { "data-pick": name }, ...opts.map((o) => el("option", { value: o, selected: o === cur }, o))) as HTMLSelectElement; s.addEventListener("change", () => { on(s.value); t0 = performance.now(); render(); }); return s; };
+    root.replaceChildren(
+      el("div", { class: "hint" }, `Cutout for ${c.name}. Drop a PNG into a slot: it is chopped for you. Drag the yellow joints to fix any wrong ones.`),
+      el("div", { class: "slots" }, ...slots),
+      el("div", { class: "cut-cols" },
+        el("div", {}, el("h4", {}, `Parts: ${view.replace("_", " ")} view`), el("div", { class: "inline" }, el("button", { on: { click: async () => { try { const r = await call(`/cutouts/${id}/chop?view=${view}`, "POST"); say(r.warnings.join("; ") || "chopped", r.warnings.length ? "warn" : "ok"); await load(); } catch (e) { say((e as Error).message, "err"); } } } }, "Chop again")), stage()),
+        el("div", {}, el("h4", {}, "Preview"), el("div", { class: "inline" }, pick(ANIM_NAMES, anim, (v) => (anim = v as AnimName), "anim"), pick(DIRS, dir, (v) => (dir = v as Dir), "dir")),
+          el("canvas", { id: "cutPreview", width: 320, height: 320 }), el("div", { class: "inline" }, num("cycle"), num("swing"), num("bob"), num("lean")),
+          el("h4", {}, "Checks"), el("div", { class: "checks" }), el("div", { class: "inline" }, el("button", { class: "pri", on: { click: async () => { try { const r = await call(`/cutouts/${id}/export`, "POST", {}); say(`exported ${r.files.length} files`, "ok"); } catch (e) { say((e as Error).message, "err"); } } } }, "Export"), el("span", { class: "cut-status" })))),
+    );
+    void checks();
+  }
+
+  function paint() {
+    if (root.hidden || !cut) return; const cv = root.querySelector("#cutPreview") as HTMLCanvasElement | null; const c = getChar(); if (!cv || !c) return;
+    const ctx = cv.getContext("2d")!; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = false;
+    let n; try { n = nearestView(cut, dir); } catch { return; }
+    const image = imageFor(n.view), parts = cut.views[n.view]!.parts; if (!image.complete || !image.naturalWidth || !parts.length) return;
+    const s = sampleAnimation(generateAnimation(anim, params(c)[anim], dir), (performance.now() - t0) / 1000);
+    const by = new Map<string, Part>(parts.map((q) => [q.name, q])), torso = by.get("torso"); if (!torso) return;
+    const feet = [torso.pivot[0], Math.max(...parts.map((q) => q.rect.y + q.rect.h))];
+    const base = new DOMMatrix().translate(cv.width / 2, cv.height - 24).scale(n.mirror ? -PZ : PZ, PZ), world = new Map<string, DOMMatrix>();
+    const wm = (q: Part): DOMMatrix => { let m = world.get(q.name); if (m) return m; const par = q.parent ? by.get(q.parent) : null, pm = par ? wm(par) : base, pp = par ? par.pivot : feet, a = s[q.name];
+      m = pm.translate(q.pivot[0] - pp[0] + a.pos[0], q.pivot[1] - pp[1] + a.pos[1]).rotate((a.rot * 180) / Math.PI); world.set(q.name, m); return m; };
+    for (const q of [...parts].sort((a, b) => a.z - b.z)) { ctx.setTransform(wm(q)); ctx.drawImage(image, q.rect.x, q.rect.y, q.rect.w, q.rect.h, q.rect.x - q.pivot[0], q.rect.y - q.pivot[1], q.rect.w, q.rect.h); }
+  }
+  setInterval(paint, 33);
+  root.addEventListener("show", () => void load());
+}

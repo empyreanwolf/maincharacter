@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { VIEWS, type Cutout, type View } from "../src/cutout.js";
 
@@ -10,6 +10,7 @@ const okView = (v: string) => { if (!VIEWS.includes(v as View)) throw new Error(
 export class CutoutStore {
   constructor(public dir: string) { mkdirSync(dir, { recursive: true }); }
   private folder(id: string) { return join(this.dir, okId(id)); }
+  list(): string[] { return readdirSync(this.dir).filter((d) => ID.test(d) && existsSync(join(this.dir, d, "cutout.json"))).sort(); }
   get(id: string): Cutout | null { const f = join(this.folder(id), "cutout.json"); return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null; }
   save(c: Cutout) { const d = this.folder(c.character); mkdirSync(d, { recursive: true }); writeFileSync(join(d, "cutout.json"), JSON.stringify(c, null, 2) + "\n"); }
   putView(id: string, view: View, png: Buffer): string { const v = okView(view), d = this.folder(id); mkdirSync(d, { recursive: true }); const f = join(d, `${v}.png`); writeFileSync(f, png); return `${v}.png`; }

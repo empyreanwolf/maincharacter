@@ -74,6 +74,9 @@ describe("cutout api", () => {
     const c = await (await fetch(cb + "/cutouts/ranger/chop?view=front", { method: "POST" })).json() as any; expect(c.parts).toHaveLength(10);
     const got = await (await fetch(cb + "/cutouts/ranger")).json() as any; expect(got.views.front.parts).toHaveLength(10);
   });
+  it("lists which characters have a cutout", async () => {
+    expect(await (await fetch(nb + "/cutouts")).json()).toEqual([]); expect(await (await fetch(cb + "/cutouts")).json()).toContain("ranger");
+  });
   it("makes animations and checks", async () => {
     const a = await (await fetch(cb + "/cutouts/ranger/animation?name=walk&dir=w")).json() as any; expect(a.tracks).toHaveLength(10); expect(a.dir).toBe("w");
     expect((await fetch(cb + "/cutouts/ranger/animation?name=moonwalk&dir=w")).status).toBe(400);

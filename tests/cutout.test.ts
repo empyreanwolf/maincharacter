@@ -30,7 +30,7 @@ describe("cutout store", () => {
     expect(s.get("ranger")).toBeNull();
     s.save(cut(["side"])); expect(s.get("ranger")?.views.side?.image).toBe("side.png");
     s.putView("ranger", "side", Buffer.from([1, 2, 3])); expect([...s.getView("ranger", "side")!]).toEqual([1, 2, 3]);
-    expect(s.getView("ranger", "front")).toBeNull();
+    expect(s.getView("ranger", "front")).toBeNull(); expect(s.list()).toEqual(["ranger"]);
   });
   it("rejects ids and views that could leave the folder", () => {
     const dir = mkdtempSync(join(tmpdir(), "cut-")); const s = new CutoutStore(dir);

@@ -1,5 +1,7 @@
 import { derive, gunPose, ranger, rigCheck, validate, type Character, type GunMount } from "../../src/index.js";
 
+import { mountCutout } from "./cutout.js";
+
 type Any = any;
 const $ = (id: string) => document.getElementById(id)!;
 function h(tag: string, props: Any = {}, ...kids: (Node | string | null)[]): HTMLElement {
@@ -113,5 +115,7 @@ async function loadProposals() {
 $("bNew").onclick = () => { cur = ranger(); cur.id = "new_character"; cur.name = "New character"; isNew = true; dirty = true; renderList(); render(); draw(); report(); };
 $("bSave").onclick = async () => { if (!cur) return; try { await api(isNew ? "/characters" : `/characters/${cur.id}`, isNew ? "POST" : "PUT", cur); isNew = false; dirty = false; await reload(); status("saved", "ok"); } catch (e) { status(String((e as Error).message), "err"); } };
 $("bDel").onclick = async () => { if (!cur || isNew || !confirm(`Delete ${cur.name}?`)) return; await api(`/characters/${cur.id}`, "DELETE"); cur = null; await reload(); render(); report(); };
+const cutRoot = $("cutout"); mountCutout(cutRoot, () => cur);
+$("bCutout").onclick = () => { const on = cutRoot.hidden; cutRoot.hidden = !on; $("form").hidden = on; $("side").hidden = on; $("bCutout").textContent = on ? "Back" : "Cutout"; if (on) cutRoot.dispatchEvent(new Event("show")); };
 setInterval(() => { loadProposals().catch(() => 0); }, 3000);
 await reload(); if (all[0]) open(all[0]); else report();

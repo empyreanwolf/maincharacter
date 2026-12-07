@@ -42,7 +42,7 @@ export function makeServer(store: Store, webDir: string, assetsDir = "", schema:
         if (m === "DELETE") return send(res, store.remove(mm[1]) ? 200 : 404, {});
       }
       if (p === "/characters" && m === "POST") { const b = await readBody(req); const e = validate(b); if (e.length) return send(res, 400, { errors: e }); if (store.get(b.id)) return send(res, 409, { error: "id exists" }); store.save(b); return send(res, 201, b); }
-      if (cutouts && p.startsWith("/cutouts/")) {
+      if (cutouts && (p === "/cutouts" || p.startsWith("/cutouts/"))) {
         const r = await handleCutout(cutouts, store, url, m, () => rawBody(req));
         if (r?.png) { res.writeHead(200, { "content-type": "image/png", "access-control-allow-origin": "*" }); return void res.end(r.png); }
         if (r) return send(res, r.status, r.json);

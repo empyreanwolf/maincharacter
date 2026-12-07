@@ -16,6 +16,7 @@ const ok = (json: unknown): Out => ({ status: 200, json });
 
 /** REST routes under /cutouts/:id. Returns null when the path is not one of them. Thrown errors become 400 in the caller. */
 export async function handleCutout(d: CutoutDeps, chars: Store, url: URL, method: string, body: () => Promise<Buffer>): Promise<Out | null> {
+  if (url.pathname === "/cutouts" && method === "GET") return ok(d.store.list());
   const m = url.pathname.match(/^\/cutouts\/([^/]+)(?:\/(views|chop|animation|check|generate-views|export)(?:\/([^/]+))?)?$/); if (!m) return null;
   const [, id, sub, viewArg] = m; const q = url.searchParams;
   const view = (v: string | null | undefined): View => { if (!VIEWS.includes(v as View)) throw new Error(`invalid view "${v}": use one of ${VIEWS.join(", ")}`); return v as View; };
