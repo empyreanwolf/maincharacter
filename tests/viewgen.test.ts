@@ -20,8 +20,8 @@ describe("view generator", () => {
   });
   it("fails clearly, without echoing the key, when the service refuses or returns no image", async () => {
     const bad: any = async () => ({ ok: false, status: 403, text: async () => `denied for key ${KEY}`, json: async () => ({}) });
-    const e = await geminiGenerator({ GEMINI_API_KEY: KEY }, bad)!.generate(base, "side").catch((x) => x as Error);
-    expect(e.message).toContain("403"); expect(e.message).not.toContain(KEY);
+    let msg = ""; try { await geminiGenerator({ GEMINI_API_KEY: KEY }, bad)!.generate(base, "side"); } catch (x) { msg = (x as Error).message; }
+    expect(msg).toContain("403"); expect(msg).not.toContain(KEY);
     const none: any = async () => ({ ok: true, status: 200, text: async () => "", json: async () => ({ candidates: [{ content: { parts: [{ text: "sorry" }] } }] }) });
     await expect(geminiGenerator({ GEMINI_API_KEY: KEY }, none)!.generate(base, "side")).rejects.toThrow("no image");
   });

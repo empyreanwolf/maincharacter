@@ -10,6 +10,9 @@ import { buildMcp } from "../server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ranger } from "../src/index.js";
+import { CutoutStore } from "../server/cutout-store.js";
+import { encodePng, decodePng } from "../server/png.js";
+import { figure } from "./helpers.js";
 
 let base = ""; let srv: ReturnType<typeof makeServer>;
 const j = async (path: string, method = "GET", body?: unknown) => { const r = await fetch(base + path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) as any }; };
@@ -53,5 +56,50 @@ describe("api", () => {
     expect(JSON.parse(r.content[0].text).errors).toEqual([]);
     const p: any = await cl.callTool({ name: "propose_character", arguments: { character: { ...ranger(), name: "Ranger 2" } } });
     expect(JSON.parse(p.content[0].text).changes[0].to).toBe("Ranger 2");
+  });
+});
+
+describe("cutout api", () => {
+  const SECRET = "sk-test-secret"; const stand = figure(0, 0, false);
+  let cs: ReturnType<typeof makeServer>, cb = "", ns: ReturnType<typeof makeServer>, nb = "";
+  const start = async (gen: any) => { const s = makeServer(new Store(mkdtempSync(join(tmpdir(), "mc-"))), "web", "", {}, { store: new CutoutStore(mkdtempSync(join(tmpdir(), "cu-"))), gen }); await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok)); return [s, `http://127.0.0.1:${(s.address() as AddressInfo).port}`] as const; };
+  beforeAll(async () => { [cs, cb] = await start({ generate: async () => stand }); [ns, nb] = await start(null); });
+  afterAll(() => { cs.close(); ns.close(); });
+  const put = (b: string, path: string, body: Buffer | string, type = "image/png") => fetch(b + path, { method: "PUT", headers: { "content-type": type }, body });
+  const png = encodePng(figure());
+
+  it("uploads a view, chops it, and returns it with its parts", async () => {
+    expect((await put(cb, "/cutouts/ranger/views/front", png)).status).toBe(200);
+    const g = await fetch(cb + "/cutouts/ranger/views/front"); expect(g.headers.get("content-type")).toBe("image/png"); expect(Buffer.from(await g.arrayBuffer()).equals(png)).toBe(true);
+    const c = await (await fetch(cb + "/cutouts/ranger/chop?view=front", { method: "POST" })).json() as any; expect(c.parts).toHaveLength(10);
+    const got = await (await fetch(cb + "/cutouts/ranger")).json() as any; expect(got.views.front.parts).toHaveLength(10);
+  });
+  it("makes animations and checks", async () => {
+    const a = await (await fetch(cb + "/cutouts/ranger/animation?name=walk&dir=w")).json() as any; expect(a.tracks).toHaveLength(10); expect(a.dir).toBe("w");
+    expect((await fetch(cb + "/cutouts/ranger/animation?name=moonwalk&dir=w")).status).toBe(400);
+    expect((await fetch(cb + "/cutouts/ranger/animation?name=walk&dir=up")).status).toBe(400);
+    const k = await (await fetch(cb + "/cutouts/ranger/check")).json() as any; expect(k.ok).toBe(true); expect(k.issues.some((i: any) => i.msg.includes("missing view"))).toBe(true);
+    expect((await fetch(nb + "/cutouts/ranger/check")).status).toBe(404);
+  });
+  it("saves a edited cutout and refuses one for another character", async () => {
+    const c = await (await fetch(cb + "/cutouts/ranger")).json() as any; c.views.front.parts[0].pivot = [1, 2];
+    expect((await put(cb, "/cutouts/ranger", JSON.stringify(c), "application/json")).status).toBe(200);
+    expect(((await (await fetch(cb + "/cutouts/ranger")).json()) as any).views.front.parts[0].pivot).toEqual([1, 2]);
+    expect((await put(cb, "/cutouts/scout", JSON.stringify(c), "application/json")).status).toBe(400);
+  });
+  it("answers bad input with 400/404 and clear text", async () => {
+    await put(cb, "/cutouts/scout/views/side", encodePng({ w: 32, h: 32, data: new Uint8Array(32 * 32 * 4) }));
+    const r = await fetch(cb + "/cutouts/scout/chop?view=side", { method: "POST" }); expect(r.status).toBe(400); expect(((await r.json()) as any).error).toContain("no visible pixels");
+    expect((await put(cb, "/cutouts/..%2Fx/views/side", png)).status).toBe(400);
+    expect((await put(cb, "/cutouts/ranger/views/top", png)).status).toBe(400);
+    expect((await put(cb, "/cutouts/ranger/views/side", "not a png")).status).toBe(400);
+    expect((await put(cb, "/cutouts/nobody/views/side", png)).status).toBe(404);
+    expect((await fetch(cb + "/cutouts/ranger/chop?view=back", { method: "POST" })).status).toBe(400);
+  });
+  it("generates views only when a generator is set, and never shows a key", async () => {
+    const no = await fetch(nb + "/cutouts/ranger/generate-views?view=side", { method: "POST" }); expect(no.status).toBe(400); expect(((await no.json()) as any).error).toBe("set GEMINI_API_KEY to generate views");
+    const r = await fetch(cb + "/cutouts/ranger/generate-views?view=back", { method: "POST" }); expect(r.status).toBe(200);
+    const back = decodePng(Buffer.from(await (await fetch(cb + "/cutouts/ranger/views/back")).arrayBuffer())); expect([...back.data]).toEqual([...stand.data]);
+    for (const path of ["/cutouts/ranger", "/cutouts/ranger/check"]) expect(await (await fetch(cb + path)).text()).not.toContain(SECRET);
   });
 });

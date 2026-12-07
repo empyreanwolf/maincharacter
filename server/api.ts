@@ -4,10 +4,12 @@ import { extname, join, normalize } from "node:path";
 import { cleanSheet, derive, rigCheck, validate, type Character } from "../src/index.js";
 import { decodePng, encodePng } from "./png.js";
 import { diff, Store } from "./store.js";
+import { handleCutout, type CutoutDeps } from "./cutout-routes.js";
 
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".map": "application/json", ".png": "image/png" };
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type" }); res.end(JSON.stringify(body)); };
 const readBody = (req: IncomingMessage) => new Promise<any>((ok, bad) => { let s = ""; req.on("data", (d) => (s += d)); req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { bad(e); } }); });
+const rawBody = (req: IncomingMessage) => new Promise<Buffer>((ok, bad) => { const c: Buffer[] = []; req.on("data", (d) => c.push(d)); req.on("end", () => ok(Buffer.concat(c))); req.on("error", bad); });
 const file = (res: ServerResponse, root: string, rel: string) => {
   const f = join(root, normalize(rel).replace(/^(\.\.[/\\])+/, ""));
   if (f.startsWith(root) && existsSync(f) && !f.endsWith("/")) { res.writeHead(200, { "content-type": MIME[extname(f)] ?? "application/octet-stream" }); res.end(readFileSync(f)); return true; }
@@ -15,7 +17,7 @@ const file = (res: ServerResponse, root: string, rel: string) => {
 };
 
 /** `assetsDir` is the game's assets folder (the editor draws the real sprites from it). */
-export function makeServer(store: Store, webDir: string, assetsDir = "", schema: unknown = {}): Server {
+export function makeServer(store: Store, webDir: string, assetsDir = "", schema: unknown = {}, cutouts?: CutoutDeps): Server {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x"); const p = url.pathname; const m = req.method ?? "GET";
     try {
@@ -40,6 +42,11 @@ export function makeServer(store: Store, webDir: string, assetsDir = "", schema:
         if (m === "DELETE") return send(res, store.remove(mm[1]) ? 200 : 404, {});
       }
       if (p === "/characters" && m === "POST") { const b = await readBody(req); const e = validate(b); if (e.length) return send(res, 400, { errors: e }); if (store.get(b.id)) return send(res, 409, { error: "id exists" }); store.save(b); return send(res, 201, b); }
+      if (cutouts && p.startsWith("/cutouts/")) {
+        const r = await handleCutout(cutouts, store, url, m, () => rawBody(req));
+        if (r?.png) { res.writeHead(200, { "content-type": "image/png", "access-control-allow-origin": "*" }); return void res.end(r.png); }
+        if (r) return send(res, r.status, r.json);
+      }
       if (m === "GET" && p.startsWith("/assets/") && assetsDir.split(":").filter(Boolean).some((d) => file(res, d, p.slice(8)))) return;
       if (m === "GET" && file(res, webDir, p === "/" ? "/index.html" : p)) return;
       send(res, 404, { error: "not found" });
