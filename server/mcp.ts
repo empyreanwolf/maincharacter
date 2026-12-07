@@ -40,7 +40,7 @@ export function buildMcp(api: string): McpServer {
   s.tool("get_cutout", "Get a character's cutout JSON (views, parts, pivots, animation numbers).", { id }, async ({ id }) => out(await call(`/cutouts/${id}`)));
   s.tool("get_animation", "Get the generated keyframes for one animation and direction. Names: idle, walk, run, crawl, dodge, hurt, death, attack_melee.", { id, name: z.enum(["idle", "walk", "run", "crawl", "dodge", "hurt", "death", "attack_melee"]), dir }, async ({ id, name, dir }) => out(await call(`/cutouts/${id}/animation?name=${name}&dir=${dir}`)));
   s.tool("check_cutout", "Check a cutout: joint gaps, missing views, weapon arm reach.", { id }, async ({ id }) => out(await call(`/cutouts/${id}/check`)));
-  s.tool("export_cutout", "Export parts and keyframes for the game into a folder on the server's machine.", { id, out: z.string() }, async ({ id, out: o }) => out(await call(`/cutouts/${id}/export`, "POST", { out: o })));
+  s.tool("export_cutout", "Export parts and keyframes for the game into the server's export folder (CUTOUT_EXPORT_DIR). `out` is an optional sub-folder name inside it.", { id, out: z.string().optional() }, async ({ id, out: o }) => out(await call(`/cutouts/${id}/export`, "POST", { out: o ?? "" })));
   return s;
 }
 

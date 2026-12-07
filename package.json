@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "export": "tsx tools/export-characters.ts",
     "clean-sprites": "tsx tools/clean-sprites.ts",
-    "mcp:http": "tsx server/mcp-http.ts"
+    "mcp:http": "tsx server/mcp-http.ts",
+    "export:cutout": "tsx tools/export-cutout.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

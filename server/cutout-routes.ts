@@ -6,15 +6,17 @@ import type { CutoutStore } from "./cutout-store.js";
 import type { Store } from "./store.js";
 import type { ViewGenerator } from "./viewgen.js";
 import { decodePng, encodePng } from "./png.js";
+import { exportCutout } from "../tools/export-cutout.js";
+import { isAbsolute, join, normalize } from "node:path";
 
-export interface CutoutDeps { store: CutoutStore; gen: ViewGenerator | null }
+export interface CutoutDeps { store: CutoutStore; gen: ViewGenerator | null; exportDir?: string }
 type Out = { status: number; json?: unknown; png?: Buffer };
 const bad = (error: string, status = 400): Out => ({ status, json: { error } });
 const ok = (json: unknown): Out => ({ status: 200, json });
 
 /** REST routes under /cutouts/:id. Returns null when the path is not one of them. Thrown errors become 400 in the caller. */
 export async function handleCutout(d: CutoutDeps, chars: Store, url: URL, method: string, body: () => Promise<Buffer>): Promise<Out | null> {
-  const m = url.pathname.match(/^\/cutouts\/([^/]+)(?:\/(views|chop|animation|check|generate-views)(?:\/([^/]+))?)?$/); if (!m) return null;
+  const m = url.pathname.match(/^\/cutouts\/([^/]+)(?:\/(views|chop|animation|check|generate-views|export)(?:\/([^/]+))?)?$/); if (!m) return null;
   const [, id, sub, viewArg] = m; const q = url.searchParams;
   const view = (v: string | null | undefined): View => { if (!VIEWS.includes(v as View)) throw new Error(`invalid view "${v}": use one of ${VIEWS.join(", ")}`); return v as View; };
   if (!/^[a-z][a-z0-9_]*$/.test(id)) return bad(`invalid id "${id}"`);
@@ -44,6 +46,12 @@ export async function handleCutout(d: CutoutDeps, chars: Store, url: URL, method
     return ok(generateAnimation(name, { ...presetParams(character), ...cut.params }[name]!, dir));
   }
   if (sub === "check" && method === "GET") return d.store.get(id) ? ok(checkCutout(cut, character)) : bad("no cutout yet", 404);
+  if (sub === "export" && method === "POST") {
+    if (!d.exportDir) return bad("export folder not configured: set CUTOUT_EXPORT_DIR");
+    const b = (await body()).toString("utf8"), out = String((b ? JSON.parse(b) : {}).out ?? "");
+    if (isAbsolute(out) || normalize(out).split(/[\\/]/).includes("..")) return bad("out must be a folder inside the export folder");
+    return ok(exportCutout(d.store, chars, id, join(d.exportDir, out)));
+  }
   if (sub === "generate-views" && method === "POST") {
     if (!d.gen) return bad("set GEMINI_API_KEY to generate views");
     const v = view(q.get("view")), from = d.store.getView(id, "front"); if (!from) return bad("save the front view first");
