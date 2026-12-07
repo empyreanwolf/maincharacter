@@ -5,16 +5,18 @@
 ##   var p := CutoutPlayer.new(); add_child(p)
 ##   p.load_export("res://data/cutouts/ranger")     # the folder with cutout_export.json and parts/
 ##   p.play("walk", "e")                            # animation name, direction (e se s sw w nw n ne)
-##   p.set_aim_hand(Vector2(12, -20))               # optional: where the weapon hand goes, relative to the feet (use the rig numbers)
+##   p.set_aim(angle)                               # optional: aim the weapon arm (radians); uses the rig numbers in the export
 class_name CutoutPlayer
 extends Node2D
 
-@export var pixel_scale := 1.0
+var pixel_scale := 1.0  # game units per picture pixel, from the export
 var data := {}
 var folder := ""
 var _view := ""
 var _mirror := false
 var _anim := {}
+var _anim_name := ""
+var _dir := ""
 var _t := 0.0
 var _nodes := {}       # part name -> Node2D (rotates about the part's pivot)
 var _rest := {}        # part name -> Vector2 (offset from its parent's pivot)
@@ -32,6 +34,10 @@ func load_export(dir: String) -> bool:
 	return data is Dictionary
 
 func play(anim: String, dir: String) -> void:
+	if anim == _anim_name and dir == _dir:
+		return  # safe to call every frame: a running animation is not restarted
+	_anim_name = anim
+	_dir = dir
 	var d: Dictionary = data["dirs"][dir]
 	if d["view"] != _view:
 		_build(d["view"])
@@ -39,6 +45,11 @@ func play(anim: String, dir: String) -> void:
 	scale = Vector2(-pixel_scale if _mirror else pixel_scale, pixel_scale)
 	_anim = data["animations"][anim][dir]
 	_t = 0.0
+
+## Aim the weapon arm: the hand goes where the rig puts it for this angle (radians, 0 = right). Not used during attack_melee, which animates the arm itself.
+func set_aim(angle: float) -> void:
+	var rig: Dictionary = data["rig"]
+	_hand = Vector2(rig["shoulder"][0], rig["shoulder"][1]) + Vector2(cos(angle), sin(angle)) * float(rig["arm"])
 
 ## Where the weapon hand goes, relative to the feet in game units, or null to leave the arm to the animation.
 func set_aim_hand(hand) -> void:
@@ -51,6 +62,7 @@ func _build(view: String) -> void:
 	_rest.clear()
 	_lengths.clear()
 	_view = view
+	pixel_scale = float(data["views"][view].get("pixel_scale", 1.0))
 	var parts: Array = data["views"][view]["parts"]
 	var by := {}
 	var bottom := 0.0
@@ -93,7 +105,9 @@ func _build(view: String) -> void:
 		_nodes[p["name"]] = n
 
 func _load_texture(path: String) -> Texture2D:
-	var img := Image.load_from_file(path)
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D  # works in exported games, where only the imported texture is packed
+	var img := Image.load_from_file(path)  # a loose file (for example in user://)
 	return ImageTexture.create_from_image(img) if img != null else null
 
 func _process(delta: float) -> void:
@@ -109,7 +123,7 @@ func _process(delta: float) -> void:
 		var k := _sample(tr["keys"], _t)
 		n.rotation = k[0]
 		n.position = _rest[tr["part"]] + k[1]
-	if _hand != null:
+	if _hand != null and _anim_name != "attack_melee":
 		_reach(_hand)
 
 func _sample(keys: Array, t: float) -> Array:

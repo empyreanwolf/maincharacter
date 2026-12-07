@@ -48,6 +48,11 @@ export function mountCutout(root: HTMLElement, getChar: () => Character | null) 
     if (im.complete) place(); else im.addEventListener("load", place, { once: true });
     for (const p of v.parts) {
       box.append(el("div", { class: "box", title: p.name, style: `left:${p.rect.x * Z}px;top:${p.rect.y * Z}px;width:${p.rect.w * Z}px;height:${p.rect.h * Z}px` }));
+      const hnd = el("div", { class: "handle", "data-part": p.name, title: `${p.name} box: drag the corner`, style: `left:${(p.rect.x + p.rect.w) * Z}px;top:${(p.rect.y + p.rect.h) * Z}px` });
+      hnd.addEventListener("pointerdown", (e) => { (e as PointerEvent).preventDefault(); hnd.setPointerCapture((e as PointerEvent).pointerId); });
+      hnd.addEventListener("pointermove", (e) => { if (!hnd.hasPointerCapture((e as PointerEvent).pointerId)) return; const r = box.getBoundingClientRect(); p.rect = { ...p.rect, w: Math.max(1, Math.round(((e as PointerEvent).clientX - r.left) / Z) - p.rect.x), h: Math.max(1, Math.round(((e as PointerEvent).clientY - r.top) / Z) - p.rect.y) }; hnd.style.left = (p.rect.x + p.rect.w) * Z + "px"; hnd.style.top = (p.rect.y + p.rect.h) * Z + "px"; });
+      hnd.addEventListener("pointerup", async (e) => { hnd.releasePointerCapture((e as PointerEvent).pointerId); await save().then(load).catch((x) => say(x.message, "err")); });
+      box.append(hnd);
       const dot = el("div", { class: "joint", "data-part": p.name, title: `${p.name} joint`, style: `left:${p.pivot[0] * Z}px;top:${p.pivot[1] * Z}px` });
       dot.addEventListener("pointerdown", (e) => { (e as PointerEvent).preventDefault(); dot.setPointerCapture((e as PointerEvent).pointerId); });
       dot.addEventListener("pointermove", (e) => { if (!dot.hasPointerCapture((e as PointerEvent).pointerId)) return; const r = box.getBoundingClientRect(); const x = Math.round(((e as PointerEvent).clientX - r.left) / Z), y = Math.round(((e as PointerEvent).clientY - r.top) / Z); p.pivot = [x, y]; dot.style.left = x * Z + "px"; dot.style.top = y * Z + "px"; });

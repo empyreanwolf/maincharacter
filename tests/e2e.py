@@ -53,6 +53,10 @@ with sync_playwright() as p:
     before = head(); jb = pg.locator('#cutout .joint[data-part="head"]').bounding_box(); cx, cy = jb["x"] + jb["width"] / 2, jb["y"] + jb["height"] / 2
     pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx + 20, cy + 8, steps=4); pg.mouse.up(); pg.wait_for_timeout(500)
     check(head() != before, f"dragging a joint saves it ({before} -> {head()})")
+    rect = lambda: [q for q in api("/cutouts/ranger")["views"]["front"]["parts"] if q["name"] == "leg_a_lo"][0]["rect"]
+    r0 = rect(); hb = pg.locator('#cutout .handle[data-part="leg_a_lo"]').bounding_box(); hx, hy = hb["x"] + hb["width"] / 2, hb["y"] + hb["height"] / 2
+    pg.mouse.move(hx, hy); pg.mouse.down(); pg.mouse.move(hx + 12, hy + 8, steps=4); pg.mouse.up(); pg.wait_for_timeout(600)
+    check(rect()["w"] > r0["w"] and rect()["h"] > r0["h"], f"dragging a box corner resizes the part ({r0} -> {rect()})")
     pg.select_option('#cutout select[data-pick="anim"]', "walk"); pg.select_option('#cutout select[data-pick="dir"]', "w"); pg.wait_for_timeout(300)
     f1 = pg.evaluate("document.getElementById('cutPreview').toDataURL()"); pg.wait_for_timeout(250); f2 = pg.evaluate("document.getElementById('cutPreview').toDataURL()")
     check(f1 != f2, "walk preview animates")

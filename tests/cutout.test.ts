@@ -2,7 +2,7 @@ import { mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DIRS, VIEWS, nearestView, viewOf, type Cutout } from "../src/cutout.js";
+import { DIRS, VIEWS, nearestView, validateCutout, viewOf, type Cutout } from "../src/cutout.js";
 import { CutoutStore } from "../server/cutout-store.js";
 
 const cut = (views: string[]): Cutout => ({ schema: 1, character: "ranger", views: Object.fromEntries(views.map((v) => [v, { image: `${v}.png`, parts: [] }])), params: {} });
@@ -37,5 +37,25 @@ describe("cutout store", () => {
     expect(() => s.get("../x")).toThrow("invalid id"); expect(() => s.putView("a", "../x" as any, Buffer.from([1]))).toThrow("invalid view");
     expect(() => s.save({ ...cut([]), character: "../evil" })).toThrow("invalid id");
     expect(existsSync(join(dir, "..", "x"))).toBe(false);
+  });
+});
+
+describe("cutout validation", () => {
+  const part = (o: any = {}) => ({ name: "head", rect: { x: 1, y: 2, w: 3, h: 4 }, pivot: [2, 3], parent: null, z: 1, ...o });
+  const make = (parts: any[], params: any = {}): any => ({ schema: 1, character: "ranger", params, views: { front: { image: "front.png", parts } } });
+  it("accepts a sane cutout", () => { expect(validateCutout(make([part()]))).toEqual([]); });
+  it("rejects part names that are not body parts (they become file names), repeats and bad parents", () => {
+    expect(validateCutout(make([part({ name: "../../x" })])).join()).toContain("is not a body part");
+    expect(validateCutout(make([part(), part()])).join()).toContain("listed twice");
+    expect(validateCutout(make([part({ parent: "../y" })])).join()).toContain("parent");
+  });
+  it("rejects bad boxes, pivots, animation numbers and unknown views", () => {
+    for (const r of [{ x: 1.5, y: 0, w: 3, h: 3 }, { x: 0, y: 0, w: 0, h: 3 }, { x: -1, y: 0, w: 3, h: 3 }, { x: NaN, y: 0, w: 3, h: 3 }]) expect(validateCutout(make([part({ rect: r })])).join(), JSON.stringify(r)).toContain("rect");
+    expect(validateCutout(make([part({ pivot: [1] })])).join()).toContain("pivot");
+    expect(validateCutout(make([part()], { walk: { cycle: 0, swing: 1, bob: 1, lean: 0 } })).join()).toContain("cycle");
+    expect(validateCutout(make([part()], { walk: { cycle: 1, swing: "x", bob: 1, lean: 0 } })).join()).toContain("swing");
+    expect(validateCutout(make([part()], { moonwalk: { cycle: 1, swing: 1, bob: 1, lean: 0 } })).join()).toContain("moonwalk");
+    expect(validateCutout({ ...make([part()]), views: { top: { image: "x", parts: [] } } }).join()).toContain("not a view");
+    expect(validateCutout(null)).toEqual(["not an object"]);
   });
 });

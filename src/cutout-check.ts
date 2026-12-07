@@ -27,9 +27,11 @@ export function checkCutout(cut: Cutout, c: Character): { ok: boolean; issues: C
     const { view, fallback } = nearestView(cut, d);
     if (fallback) issues.push({ level: "warn", dir: d, msg: `missing view for ${d}: using the ${view} view as a stand-in` });
     const parts = cut.views[view]!.parts, up = parts.find((p) => p.name === "arm_weapon_up"), lo = parts.find((p) => p.name === "arm_weapon_lo"); if (!up || !lo) continue;
+    // arm boxes are in picture pixels; the rig is in game units: bring the rig into picture pixels
+    const k = (cut.views[view]!.size?.[1] ?? c.sprites.size) / c.sprites.size, need = [(c.rig.arm - bob) * k, (c.rig.arm + bob) * k];
     const l1 = up.rect.h, l2 = lo.rect.h, min = Math.abs(l1 - l2), max = l1 + l2;
-    if (c.rig.arm - bob < min - 0.5 || c.rig.arm + bob > max + 0.5) {
-      issues.push({ level: "error", dir: d, anim, msg: `weapon arm cannot reach the hand position in the ${view} view: arm ${l1}+${l2} px reaches ${min}..${max}, the rig needs ${c.rig.arm - bob}..${c.rig.arm + bob}` });
+    if (need[0] < min - 0.5 || need[1] > max + 0.5) {
+      issues.push({ level: "error", dir: d, anim, msg: `weapon arm cannot reach the hand position in the ${view} view: arm ${l1}+${l2} px reaches ${min}..${max}, the rig needs ${need[0].toFixed(1)}..${need[1].toFixed(1)}` });
     }
   }
   return { ok: !issues.some((i) => i.level === "error"), issues };

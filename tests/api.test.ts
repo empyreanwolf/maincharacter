@@ -90,6 +90,15 @@ describe("cutout api", () => {
     expect(((await (await fetch(cb + "/cutouts/ranger")).json()) as any).views.front.parts[0].pivot).toEqual([1, 2]);
     expect((await put(cb, "/cutouts/scout", JSON.stringify(c), "application/json")).status).toBe(400);
   });
+  it("refuses a cutout whose parts could write outside the export folder", async () => {
+    const c = await (await fetch(cb + "/cutouts/ranger")).json() as any;
+    c.views.front.parts[0].name = "../../../../tmp/pwned"; const r = await put(cb, "/cutouts/ranger", JSON.stringify(c), "application/json");
+    expect(r.status).toBe(400); expect(((await r.json()) as any).error).toContain("is not a body part");
+    c.views.front.parts[0].name = "head"; c.params = { walk: { cycle: 0, swing: 1, bob: 1, lean: 0 } }; expect((await put(cb, "/cutouts/ranger", JSON.stringify(c), "application/json")).status).toBe(400);
+  });
+  it("remembers how big each view image is", async () => {
+    expect(((await (await fetch(cb + "/cutouts/ranger")).json()) as any).views.front.size).toEqual([80, 80]);
+  });
   it("answers bad input with 400/404 and clear text", async () => {
     await put(cb, "/cutouts/scout/views/side", encodePng({ w: 32, h: 32, data: new Uint8Array(32 * 32 * 4) }));
     const r = await fetch(cb + "/cutouts/scout/chop?view=side", { method: "POST" }); expect(r.status).toBe(400); expect(((await r.json()) as any).error).toContain("no visible pixels");
@@ -102,7 +111,7 @@ describe("cutout api", () => {
   it("generates views only when a generator is set, and never shows a key", async () => {
     const no = await fetch(nb + "/cutouts/ranger/generate-views?view=side", { method: "POST" }); expect(no.status).toBe(400); expect(((await no.json()) as any).error).toBe("set GEMINI_API_KEY to generate views");
     const r = await fetch(cb + "/cutouts/ranger/generate-views?view=back", { method: "POST" }); expect(r.status).toBe(200);
-    const back = decodePng(Buffer.from(await (await fetch(cb + "/cutouts/ranger/views/back")).arrayBuffer())); expect([...back.data]).toEqual([...stand.data]);
+    const back = decodePng(Buffer.from(await (await fetch(cb + "/cutouts/ranger/views/back")).arrayBuffer())); expect([back.w, back.h]).toEqual([80, 80]); let top = 80, bottom = -1; for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) if (back.data[(y * 80 + x) * 4 + 3] >= 10) { top = Math.min(top, y); bottom = Math.max(bottom, y); } expect([top, bottom]).toEqual([4, 59]); // sized and placed like the front view
     for (const path of ["/cutouts/ranger", "/cutouts/ranger/check"]) expect(await (await fetch(cb + path)).text()).not.toContain(SECRET);
   });
 });

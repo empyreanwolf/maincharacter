@@ -2,8 +2,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
-/** MCP front-end for the maincharacter API. Edits are PROPOSALS: nothing is saved until a human accepts in the editor. */
-export function buildMcp(api: string): McpServer {
+/** MCP front-end for the maincharacter API. Character edits are PROPOSALS: nothing is saved until a human accepts in the editor.
+ *  The cutout tools write the cutout files directly (see the ledger ruling). With `remote: true` (the HTTP server) no tool reads or writes a path on this machine. */
+export function buildMcp(api: string, opts: { remote?: boolean } = {}): McpServer {
   const call = async (path: string, method = "GET", body?: unknown) => {
     const r = await fetch(api + path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     const t = await r.text(); let j: any; try { j = JSON.parse(t); } catch { j = t; }
@@ -20,19 +21,23 @@ export function buildMcp(api: string): McpServer {
   s.tool("derive_stats", "Plain numbers for a designer: seconds to cross 1000 px, dodge distance, stopping distance, charges per minute.", { character: ch }, async ({ character }) => out(await call("/derive", "POST", character)));
   s.tool("propose_character", "Propose a NEW character or an EDIT to an existing one (same id). Validated, then shown in the editor as a pending diff. Never saved until the user accepts.", { character: ch, note: z.string().optional() }, async ({ character, note }) => out(await call("/proposals", "POST", { character, note })));
   s.tool("list_proposals", "List pending proposals and their diffs.", {}, async () => out(await call("/proposals")));
-  s.tool("clean_sprite", "Clean a sprite sheet PNG on disk: removes floating specks and pale fringe pixels. Frames are side by side (default width/height). Writes to `out` (default: overwrite `path`).",
-    { path: z.string(), out: z.string().optional(), frames: z.number().int().min(1).optional(), speck: z.number().int().min(1).optional(), gap: z.number().int().min(0).optional(), defringe: z.number().int().min(0).max(3).optional() },
-    async ({ path, out: o, frames, speck, gap, defringe }) => {
-      const { readFileSync, writeFileSync } = await import("node:fs"); const { cleanSheet } = await import("../src/sprites.js"); const { decodePng, encodePng } = await import("./png.js");
-      const r = cleanSheet(decodePng(readFileSync(path)), { frames, speck, gap, defringe });
-      writeFileSync(o ?? path, encodePng(r.image)); return out({ written: o ?? path, ...r.report });
-    });
+  if (!opts.remote) {
+    s.tool("clean_sprite", "Clean a sprite sheet PNG on disk: removes floating specks and pale fringe pixels. Frames are side by side (default width/height). Writes to `out` (default: overwrite `path`).",
+      { path: z.string(), out: z.string().optional(), frames: z.number().int().min(1).optional(), speck: z.number().int().min(1).optional(), gap: z.number().int().min(0).optional(), defringe: z.number().int().min(0).max(3).optional() },
+      async ({ path, out: o, frames, speck, gap, defringe }) => {
+        const { readFileSync, writeFileSync } = await import("node:fs"); const { cleanSheet } = await import("../src/sprites.js"); const { decodePng, encodePng } = await import("./png.js");
+        const r = cleanSheet(decodePng(readFileSync(path)), { frames, speck, gap, defringe });
+        writeFileSync(o ?? path, encodePng(r.image)); return out({ written: o ?? path, ...r.report });
+      });
+  }
   const raw = async (path: string, method: string, body: Buffer) => {
     const r = await fetch(api + path, { method, headers: { "content-type": "image/png" }, body: new Uint8Array(body) });
     const j: any = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`); return j;
   };
   const view = z.enum(["side", "front_diag", "front", "back_diag", "back"]), id = z.string(), dir = z.enum(["e", "se", "s", "sw", "w", "nw", "n", "ne"]);
-  s.tool("import_view", "Add one view of a character's cutout from a PNG on disk. Views: side, front_diag, front, back_diag, back (west directions are mirrors).", { id, view, path: z.string() },
+  const importDesc = "Add one view of a character's cutout. Views: side, front_diag, front, back_diag, back (west directions are mirrors).";
+  if (opts.remote) s.tool("import_view", importDesc + " Send the PNG as base64.", { id, view, png_b64: z.string() }, async ({ id, view, png_b64 }) => out(await raw(`/cutouts/${id}/views/${view}`, "PUT", Buffer.from(png_b64, "base64"))));
+  else s.tool("import_view", importDesc + " Reads a PNG from disk.", { id, view, path: z.string() },
     async ({ id, view, path }) => { const { readFileSync } = await import("node:fs"); return out(await raw(`/cutouts/${id}/views/${view}`, "PUT", readFileSync(path))); });
   s.tool("chop_character", "Auto-chop an imported view into 10 body parts with joints. Returns the parts and warnings; the user can drag joints in the editor.", { id, view }, async ({ id, view }) => out(await call(`/cutouts/${id}/chop?view=${view}`, "POST")));
   s.tool("generate_views", "Generate another view from the front view with the image AI (needs GEMINI_API_KEY on the server).", { id, view }, async ({ id, view }) => out(await call(`/cutouts/${id}/generate-views?view=${view}`, "POST")));

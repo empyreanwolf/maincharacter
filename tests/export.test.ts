@@ -38,6 +38,14 @@ describe("export", () => {
     const { cs, chars } = setup(["side"]); const out = tmp("out-"); const r = exportCutout(cs, chars, "ranger", out);
     expect(r.warnings.join("\n")).toContain("missing view for n"); const j = JSON.parse(readFileSync(join(out, "ranger", "cutout_export.json"), "utf8")); expect(j.dirs.n).toEqual({ view: "side", mirror: false }); expect(Object.keys(j.views)).toEqual(["side"]);
   });
+  it("never writes outside the folder, whatever the part names say", () => {
+    const { cs, chars } = setup(); const out = tmp("out-"); const c = cs.get("ranger")!; c.views.front!.parts[0].name = "../../../../../../tmp/mc_pwned" as any; cs.save(c);
+    expect(() => exportCutout(cs, chars, "ranger", out)).toThrow("is not a body part"); expect(existsSync("/tmp/mc_pwned.png")).toBe(false); expect(existsSync(join(out, "ranger"))).toBe(false);
+  });
+  it("exports the scale that turns the view into game units", () => {
+    const { cs, chars } = setup(); const c = cs.get("ranger")!; for (const v of VIEWS) c.views[v]!.size = [80, 80]; cs.save(c); const out = tmp("out-"); exportCutout(cs, chars, "ranger", out);
+    expect(JSON.parse(readFileSync(join(out, "ranger", "cutout_export.json"), "utf8")).views.front.pixel_scale).toBe(0.8);
+  });
   it("needs a cutout and a character", () => {
     const { cs, chars } = setup(); expect(() => exportCutout(new CutoutStore(tmp("cu-")), chars, "ranger", tmp("o-"))).toThrow("no cutout"); expect(() => exportCutout(cs, chars, "nobody", tmp("o-"))).toThrow("no such character");
   });

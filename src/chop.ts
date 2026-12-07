@@ -14,21 +14,25 @@ export function autoChop(img: Rgba, view: View): { parts: Part[]; warnings: stri
   const bx = x0, by = y0, bw = x1 - x0 + 1, bh = y1 - y0 + 1;
   if (bh < 12) throw new Error("figure is too small to chop (needs at least 12 px tall)");
 
-  const yHead = by + Math.round(bh * 0.2), yTorso = by + Math.round(bh * 0.57), yEnd = by + bh;
+  const yHead = by + Math.floor(bh * 0.18), yTorso = by + Math.round(bh * 0.57), yEnd = by + bh;
   const bandL = bx + Math.round(bw * 0.25), bandR = bx + Math.round(bw * 0.75), bandM = Math.round((bandL + bandR) / 2);
   const split = (r: R): [R, R] => { const hh = Math.max(1, Math.round(r.h / 2)); return [{ ...r, h: hh }, { ...r, y: r.y + hh, h: Math.max(1, r.h - hh) }]; };
   const sideBySide = view === "front" || view === "back";
   // from behind the character's right arm is on the viewer's left
   const weaponRight = view !== "back";
+  // Front and back: arms hang out at the sides. Other views: the limbs overlap the body, so head and torso take the full width (no pixel is lost)
+  // and the arms are a slice down the middle of the torso, drawn on top; the user drags the corners to fit.
+  const wide = sideBySide ? { x: bandL, w: bandR - bandL } : { x: bx, w: bw };
   const rects: Record<string, R> = {
-    head: { x: bandL, y: by, w: bandR - bandL, h: yHead - by },
-    torso: { x: bandL, y: yHead, w: bandR - bandL, h: yTorso - yHead },
+    head: { x: wide.x, y: by, w: wide.w, h: yHead - by },
+    torso: { x: wide.x, y: yHead, w: wide.w, h: yTorso - yHead },
   };
-  const armL: R = sideBySide ? { x: bx, y: yHead, w: bandL - bx, h: yTorso - yHead } : { x: bandL, y: yHead, w: bandR - bandL, h: yTorso - yHead };
-  const armR: R = sideBySide ? { x: bandR, y: yHead, w: bx + bw - bandR, h: yTorso - yHead } : armL;
+  const slice: R = { x: bx + Math.round(bw * 0.3), y: yHead, w: Math.max(1, Math.round(bw * 0.4)), h: yTorso - yHead };
+  const armL: R = sideBySide ? { x: bx, y: yHead, w: bandL - bx, h: yTorso - yHead } : slice;
+  const armR: R = sideBySide ? { x: bandR, y: yHead, w: bx + bw - bandR, h: yTorso - yHead } : slice;
   const [wArm, fArm] = weaponRight ? [armR, armL] : [armL, armR];
-  const legL: R = sideBySide ? { x: bandL, y: yTorso, w: bandM - bandL, h: yEnd - yTorso } : { x: bandL, y: yTorso, w: bandR - bandL, h: yEnd - yTorso };
-  const legR: R = sideBySide ? { x: bandM, y: yTorso, w: bandR - bandM, h: yEnd - yTorso } : legL;
+  const half = Math.round(bw / 2), legL: R = sideBySide ? { x: bandL, y: yTorso, w: bandM - bandL, h: yEnd - yTorso } : { x: bx, y: yTorso, w: half, h: yEnd - yTorso };
+  const legR: R = sideBySide ? { x: bandM, y: yTorso, w: bandR - bandM, h: yEnd - yTorso } : { x: bx + half, y: yTorso, w: bw - half, h: yEnd - yTorso };
   [rects.arm_weapon_up, rects.arm_weapon_lo] = split(wArm); [rects.arm_free_up, rects.arm_free_lo] = split(fArm);
   [rects.leg_a_up, rects.leg_a_lo] = split(legL); [rects.leg_b_up, rects.leg_b_lo] = split(legR);
 

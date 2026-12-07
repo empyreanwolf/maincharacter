@@ -12,6 +12,8 @@ type Pose = Record<PartName, { rot: number; pos: Vec }>;
 const LOOPING: AnimName[] = ["idle", "walk", "run", "crawl"];
 const BACK: Dir[] = ["n", "ne", "nw"];
 const TAU = Math.PI * 2;
+/** How much of the side-view swing shows from this direction: all of it from the side, none from straight on (the legs lift instead). */
+const SIDE: Record<Dir, number> = { e: 1, w: 1, se: Math.SQRT1_2, sw: Math.SQRT1_2, ne: Math.SQRT1_2, nw: Math.SQRT1_2, s: 0, n: 0 };
 
 /** Cycle times follow the character's speeds (a bigger stride per cycle at the same speed means a slower cycle). */
 export function presetParams(c: Character): Record<AnimName, AnimParams> {
@@ -32,18 +34,19 @@ const rest = (): Pose => Object.fromEntries(PART_NAMES.map((n) => [n, { rot: 0, 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /** The pose at progress u (0..1 across the animation). */
-function pose(name: AnimName, p: AnimParams, u: number): Pose {
-  const o = rest(), phi = TAU * u;
+function pose(name: AnimName, p: AnimParams, u: number, f: number): Pose {
+  const o = rest(), phi = TAU * u, L = 1 - f, af = Math.max(f, 0.3);
   switch (name) {
     case "idle": o.torso.pos[1] = -p.bob * (1 - Math.cos(phi)) / 2; o.arm_free_up.rot = p.swing * Math.sin(phi); o.arm_weapon_up.rot = -p.swing * Math.sin(phi); break;
     case "walk": case "run": case "crawl": {
-      const s = Math.sin(phi), knee = (a: number) => p.swing * 0.7 * Math.max(0, Math.sin(phi + a));
-      o.leg_a_up.rot = p.swing * s; o.leg_b_up.rot = -p.swing * s; o.leg_a_lo.rot = knee(Math.PI / 2 + Math.PI); o.leg_b_lo.rot = knee(Math.PI / 2);
-      o.arm_free_up.rot = p.swing * 0.8 * s; o.arm_weapon_up.rot = -p.swing * 0.3 * s;
-      o.torso.pos[1] = -p.bob * (1 - Math.cos(2 * phi)) / 2; o.torso.rot = p.lean; break;
+      const s = Math.sin(phi), knee = (a: number) => p.swing * 0.7 * f * Math.max(0, Math.sin(phi + a)), lift = p.swing * 6 * L;
+      o.leg_a_up.rot = p.swing * s * f; o.leg_b_up.rot = -p.swing * s * f; o.leg_a_lo.rot = knee(Math.PI / 2 + Math.PI); o.leg_b_lo.rot = knee(Math.PI / 2);
+      o.leg_a_up.pos[1] = -lift * Math.max(0, s); o.leg_b_up.pos[1] = -lift * Math.max(0, -s);
+      o.arm_free_up.rot = p.swing * 0.8 * s * af; o.arm_weapon_up.rot = -p.swing * 0.3 * s * af;
+      o.torso.pos[1] = -p.bob * (1 - Math.cos(2 * phi)) / 2; o.torso.rot = p.lean * f; break;
     }
-    case "dodge": o.torso.rot = p.lean + TAU * u; o.leg_a_up.rot = o.leg_b_up.rot = p.swing * Math.sin(Math.PI * u); o.leg_a_lo.rot = o.leg_b_lo.rot = -p.swing * Math.sin(Math.PI * u); o.arm_free_up.rot = o.arm_weapon_up.rot = -p.swing * Math.sin(Math.PI * u); break;
-    case "hurt": o.torso.rot = -p.lean * Math.sin(Math.PI * u); o.head.rot = -p.swing * Math.sin(Math.PI * u); o.arm_free_up.rot = p.swing * Math.sin(Math.PI * u); break;
+    case "dodge": { const sn = Math.sin(Math.PI * u); o.torso.rot = f * (p.lean * sn + TAU * u); o.torso.pos[1] = -6 * L * sn; o.leg_a_up.rot = o.leg_b_up.rot = p.swing * sn * f; o.leg_a_lo.rot = o.leg_b_lo.rot = -p.swing * sn * f; o.arm_free_up.rot = o.arm_weapon_up.rot = -p.swing * sn * af; break; }
+    case "hurt": o.torso.rot = -p.lean * Math.sin(Math.PI * u) * af; o.head.rot = -p.swing * Math.sin(Math.PI * u); o.arm_free_up.rot = p.swing * Math.sin(Math.PI * u); break;
     case "death": { const d = smooth(u); o.torso.rot = (Math.PI / 2) * Math.min(1, p.lean) * d; o.torso.pos[1] = p.bob * d; o.head.rot = 0.3 * d; o.arm_free_up.rot = p.swing * d; o.leg_a_up.rot = 0.3 * d; break; }
     case "attack_melee": {
       const a = u < 0.3 ? -(u / 0.3) : u < 0.6 ? -1 + 2 * ((u - 0.3) / 0.3) : 1 - (u - 0.6) / 0.4;
@@ -57,7 +60,7 @@ export function generateAnimation(name: AnimName, p: AnimParams, dir: Dir): Anim
   const loop = LOOPING.includes(name), n = loop ? 8 : 10;
   const tracks: Track[] = PART_NAMES.map((part) => ({ part, keys: [] }));
   for (let k = 0; k <= n; k++) {
-    const u = k / n, o = pose(name, p, u);
+    const u = k / n, o = pose(name, p, u, SIDE[dir]);
     // seen from behind the arms swing the other way round the body
     if (BACK.includes(dir)) for (const a of ["arm_free_up", "arm_free_lo", "arm_weapon_up", "arm_weapon_lo"] as const) o[a].rot = -o[a].rot;
     tracks.forEach((t, i) => t.keys.push({ t: u * p.cycle, rot: o[PART_NAMES[i]].rot, pos: [o[PART_NAMES[i]].pos[0], o[PART_NAMES[i]].pos[1]] }));
@@ -76,3 +79,12 @@ export function sampleAnimation(a: Animation, t: number): Pose {
   return out;
 }
 export { ANIM_NAMES };
+
+/** Two-bone reach for the weapon arm (the art hangs down at rotation 0). Returns the upper arm's rotation (in its parent's frame) and the lower arm's rotation
+ *  (relative to the upper), so the end of the arm lands on the target, or as near as the arm can stretch. The Godot player does the same maths. */
+export function twoBoneReach(l1: number, l2: number, shoulder: Vec, target: Vec, parentRot = 0): { up: number; lo: number } {
+  const dx = target[0] - shoulder[0], dy = target[1] - shoulder[1];
+  const d = Math.min(Math.max(Math.hypot(dx, dy), Math.abs(l1 - l2) + 0.01), l1 + l2 - 0.01), cl = (v: number) => Math.min(1, Math.max(-1, v));
+  const a = Math.acos(cl((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), inner = Math.acos(cl((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2)));
+  return { up: Math.atan2(dy, dx) + a - Math.PI / 2 - parentRot, lo: -(Math.PI - inner) };
+}

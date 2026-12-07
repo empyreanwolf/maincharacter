@@ -3,7 +3,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ANIM_NAMES, DIRS, VIEWS, nearestView, presetParams, generateAnimation, checkCutout } from "../src/index.js";
+import { ANIM_NAMES, DIRS, VIEWS, nearestView, presetParams, generateAnimation, checkCutout, validateCutout } from "../src/index.js";
 import { CutoutStore } from "../server/cutout-store.js";
 import { Store } from "../server/store.js";
 import { decodePng, encodePng } from "../server/png.js";
@@ -13,6 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export function exportCutout(store: CutoutStore, chars: Store, id: string, outDir: string): { files: string[]; warnings: string[] } {
   const c = chars.get(id); if (!c) throw new Error(`no such character "${id}"`);
   const cut = store.get(id); if (!cut) throw new Error(`no cutout for "${id}"`);
+  const bad = validateCutout(cut); if (bad.length) throw new Error(`cutout is invalid: ${bad.join("; ")}`);
   const check = checkCutout(cut, c); const errors = check.issues.filter((i) => i.level === "error");
   if (errors.length) throw new Error(`cutout has errors: ${errors.map((e) => e.msg).join("; ")}`);
   const warnings = check.issues.filter((i) => i.level === "warn").map((i) => i.msg);
@@ -33,7 +34,7 @@ export function exportCutout(store: CutoutStore, chars: Store, id: string, outDi
     }
   }
   const json = join(base, "cutout_export.json");
-  writeFileSync(json, JSON.stringify({ schema: 1, character: id, size: c.sprites.size, rig: c.rig, weapons: c.guns, views: Object.fromEntries(VIEWS.filter((v) => cut.views[v]).map((v) => [v, { parts: cut.views[v]!.parts }])), dirs, animations }) + "\n"); files.push(json);
+  writeFileSync(json, JSON.stringify({ schema: 1, character: id, size: c.sprites.size, rig: c.rig, weapons: c.guns, views: Object.fromEntries(VIEWS.filter((v) => cut.views[v]).map((v) => [v, { pixel_scale: cut.views[v]!.size ? c.sprites.size / cut.views[v]!.size![1] : 1, parts: cut.views[v]!.parts }])), dirs, animations }) + "\n"); files.push(json);
   const gd = join(base, "cutout_player.gd"); copyFileSync(resolve(here, "../game/cutout_player.gd"), gd); files.push(gd);
   return { files, warnings };
 }

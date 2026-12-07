@@ -27,6 +27,18 @@ describe("auto-chop", () => {
     const m = by(autoChop(figure(), "front").parts);
     expect(m.arm_free_up.rect.x + m.arm_free_up.rect.w).toBeLessThanOrEqual(m.torso.rect.x + 1); expect(m.arm_weapon_up.rect.x).toBeGreaterThanOrEqual(m.torso.rect.x + m.torso.rect.w - 1);
   });
+  it("keeps every visible pixel in some part, in every view", () => {
+    const img = figure();
+    for (const v of ["front", "side", "front_diag", "back_diag", "back"] as const) {
+      const { parts } = autoChop(img, v); let lost = 0;
+      for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) if (img.data[(y * img.w + x) * 4 + 3] >= 10 && !parts.some((p) => x >= p.rect.x && x < p.rect.x + p.rect.w && y >= p.rect.y && y < p.rect.y + p.rect.h)) lost++;
+      expect(lost, v).toBe(0);
+    }
+  });
+  it("in a side view the two legs and the arms are not copies of the torso", () => {
+    const m = by(autoChop(figure(), "side").parts);
+    expect(m.leg_a_up.rect).not.toEqual(m.leg_b_up.rect); expect(m.arm_weapon_up.rect.w).toBeLessThan(m.torso.rect.w); expect(m.arm_weapon_up.rect).toEqual(m.arm_free_up.rect);
+  });
   it("moves with the figure", () => {
     const a = by(autoChop(figure(), "front").parts), b = by(autoChop(figure(10, 5), "front").parts);
     for (const n of PART_NAMES) { expect(b[n].rect.x - a[n].rect.x).toBe(10); expect(b[n].rect.y - a[n].rect.y).toBe(5); expect(b[n].pivot[0] - a[n].pivot[0]).toBe(10); }

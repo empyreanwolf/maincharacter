@@ -41,6 +41,16 @@ describe("cutout mcp tools", () => {
   });
 });
 
+describe("remote mcp tools", () => {
+  it("does not read or write files on the server's disk", async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair(); await buildMcp(api, { remote: true }).connect(a); const r = new Client({ name: "t", version: "1" }); await r.connect(b);
+    const names = (await r.listTools()).tools.map((t) => t.name); expect(names).not.toContain("clean_sprite"); expect(names).toContain("import_view");
+    const imp: any = (await r.listTools()).tools.find((t) => t.name === "import_view"); expect(Object.keys(imp.inputSchema.properties)).toEqual(expect.arrayContaining(["png_b64"])); expect(Object.keys(imp.inputSchema.properties)).not.toContain("path");
+    const ok: any = await r.callTool({ name: "import_view", arguments: { id: "scout", view: "side", png_b64: encodePng(figure()).toString("base64") } }); expect(ok.isError).toBeFalsy();
+    const bad: any = await r.callTool({ name: "import_view", arguments: { id: "scout", view: "side", png_b64: "bm90IGEgcG5n" } }); expect(bad.isError).toBe(true);
+  });
+});
+
 describe("mcp over http", () => {
   const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } } };
   const post = (u: string, token?: string) => fetch(u + "/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(init) });

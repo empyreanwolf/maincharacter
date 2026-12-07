@@ -16,7 +16,7 @@ export function startHttp(api: string, port: number, token?: string): Server {
       if (req.method !== "POST") { res.writeHead(405, { allow: "POST" }).end(); return; }
       const t = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on("close", () => void t.close());
-      await buildMcp(api).connect(t); await t.handleRequest(req, res, await body(req));
+      await buildMcp(api, { remote: true }).connect(t); await t.handleRequest(req, res, await body(req));
     } catch (e) { if (!res.headersSent) res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: String((e as Error).message) })); }
   });
   return srv.listen(port, "127.0.0.1");

@@ -24,6 +24,11 @@ describe("cutout checks", () => {
     const c = cutFrom(VIEWS); for (const n of ["arm_weapon_up", "arm_weapon_lo"]) { const p = c.views.side!.parts.find((q) => q.name === n)!; p.rect = { ...p.rect, h: 1 }; }
     const r = checkCutout(c, ranger()); expect(r.ok).toBe(false); expect(r.issues.some((i) => i.dir === "e" && i.msg.includes("weapon arm cannot reach"))).toBe(true);
   });
+  it("measures the weapon arm in game units, not picture pixels", () => {
+    const c = cutFrom(VIEWS); for (const v of VIEWS) c.views[v]!.size = [640, 640];
+    const r = checkCutout(c, ranger()); expect(r.ok).toBe(false); expect(r.issues.some((i) => i.msg.includes("weapon arm cannot reach"))).toBe(true);
+    const ok = cutFrom(VIEWS); for (const v of VIEWS) ok.views[v]!.size = [80, 80]; expect(checkCutout(ok, ranger()).ok).toBe(true);
+  });
   it("reports a cutout with no views as an error, not a crash", () => {
     const r = checkCutout(cutFrom([]), ranger()); expect(r.ok).toBe(false); expect(r.issues[0].msg).toContain("no views");
   });
