@@ -20,7 +20,7 @@ FIGURE = make_png(80, 80, [(27, 4, 36, 13), (24, 14, 39, 33), (26, 34, 31, 59), 
 with sync_playwright() as p:
     br = p.chromium.launch(); pg = br.new_page(viewport={"width": 1500, "height": 950}); errs = []
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and not m.text.startswith("Failed to load resource") else None); pg.on("response", lambda r: errs.append(f"{r.status} {r.url}") if r.status >= 400 and "/assets/" not in r.url else None);  # game art may be absent (GAME_ASSETS unset): ignore only /assets/ misses
-     pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(url); pg.wait_for_selector(".item")
     check(pg.locator(".item").count() >= 2, "characters listed")
     check(pg.locator("#side .ok").count() == 1, "ranger passes the rig check")
