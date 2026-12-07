@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "id": "scout",
+  "name": "Scout",
+  "sprites": {
+    "dir": "all/player",
+    "size": 64
+  },
+  "movement": {
+    "walk": 165,
+    "run": 290,
+    "crawl": 80,
+    "accel": 3200,
+    "brake": 4200
+  },
+  "health": {
+    "half_hearts": 6
+  },
+  "dodge": {
+    "charges": 3,
+    "recharge": 2.2,
+    "speed": 680,
+    "time": 0.17,
+    "invincible": 0.35
+  },
+  "hitbox": {
+    "radius": 11
+  },
+  "rig": {
+    "shoulder": [
+      0,
+      3
+    ],
+    "arm": 12
+  },
+  "guns": [
+    {
+      "id": "pistol",
+      "grip": [
+        10,
+        21
+      ],
+      "muzzle": [
+        30,
+        10
+      ]
+    },
+    {
+      "id": "rifle",
+      "grip": [
+        13,
+        18
+      ],
+      "muzzle": [
+        31,
+        14
+      ]
+    },
+    {
+      "id": "shotgun",
+      "grip": [
+        11,
+        17
+      ],
+      "muzzle": [
+        31,
+        12
+      ]
+    },
+    {
+      "id": "smg",
+      "grip": [
+        10,
+        21
+      ],
+      "muzzle": [
+        31,
+        15
+      ]
+    },
+    {
+      "id": "heavy_cannon",
+      "grip": [
+        11,
+        16
+      ],
+      "muzzle": [
+        30,
+        16
+      ]
+    }
+  ],
+  "default_gun": "pistol",
+  "noise": {
+    "walk": 110,
+    "run": 320,
+    "crawl": 0
+  },
+  "pickup": {
+    "magnet_range": 100,
+    "collect_range": 26,
+    "magnet_speed": 340
+  }
+}

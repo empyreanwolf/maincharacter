@@ -1,0 +1,274 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Main character",
+ "type": "object",
+ "required": [
+  "schema",
+  "id",
+  "name",
+  "sprites",
+  "movement",
+  "health",
+  "dodge",
+  "hitbox",
+  "rig",
+  "guns",
+  "default_gun",
+  "noise",
+  "pickup"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[a-z][a-z0-9_]*$"
+  },
+  "name": {
+   "type": "string",
+   "minLength": 1
+  },
+  "sprites": {
+   "type": "object",
+   "required": [
+    "dir",
+    "size"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "dir": {
+     "type": "string",
+     "description": "folder under the game's assets/, e.g. all/player"
+    },
+    "size": {
+     "type": "number",
+     "minimum": 16,
+     "maximum": 256
+    }
+   }
+  },
+  "movement": {
+   "type": "object",
+   "required": [
+    "walk",
+    "run",
+    "crawl",
+    "accel",
+    "brake"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "walk": {
+     "type": "number",
+     "minimum": 20,
+     "maximum": 800
+    },
+    "run": {
+     "type": "number",
+     "minimum": 20,
+     "maximum": 1200
+    },
+    "crawl": {
+     "type": "number",
+     "minimum": 10,
+     "maximum": 400
+    },
+    "accel": {
+     "type": "number",
+     "minimum": 100,
+     "maximum": 20000
+    },
+    "brake": {
+     "type": "number",
+     "minimum": 100,
+     "maximum": 20000
+    }
+   }
+  },
+  "health": {
+   "type": "object",
+   "required": [
+    "half_hearts"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "half_hearts": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 40
+    }
+   }
+  },
+  "dodge": {
+   "type": "object",
+   "required": [
+    "charges",
+    "recharge",
+    "speed",
+    "time",
+    "invincible"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "charges": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 6
+    },
+    "recharge": {
+     "type": "number",
+     "minimum": 0.2,
+     "maximum": 30
+    },
+    "speed": {
+     "type": "number",
+     "minimum": 100,
+     "maximum": 2000
+    },
+    "time": {
+     "type": "number",
+     "minimum": 0.03,
+     "maximum": 1
+    },
+    "invincible": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 2
+    }
+   }
+  },
+  "hitbox": {
+   "type": "object",
+   "required": [
+    "radius"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "radius": {
+     "type": "number",
+     "minimum": 2,
+     "maximum": 64
+    }
+   }
+  },
+  "rig": {
+   "type": "object",
+   "required": [
+    "shoulder",
+    "arm"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "shoulder": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "type": "number"
+     },
+     "description": "hand pivot relative to the feet point"
+    },
+    "arm": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 64,
+     "description": "hand distance from the shoulder"
+    }
+   }
+  },
+  "guns": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "grip",
+     "muzzle"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "grip": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "number"
+      },
+      "description": "hand position in the 32x32 held-gun sprite"
+     },
+     "muzzle": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "number"
+      },
+      "description": "where bullets leave, same coordinates"
+     }
+    }
+   }
+  },
+  "default_gun": {
+   "type": "string"
+  },
+  "noise": {
+   "type": "object",
+   "required": [
+    "walk",
+    "run",
+    "crawl"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "walk": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 3000
+    },
+    "run": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 3000
+    },
+    "crawl": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 3000
+    }
+   }
+  },
+  "pickup": {
+   "type": "object",
+   "required": [
+    "magnet_range",
+    "collect_range",
+    "magnet_speed"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "magnet_range": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 600
+    },
+    "collect_range": {
+     "type": "number",
+     "minimum": 4,
+     "maximum": 200
+    },
+    "magnet_speed": {
+     "type": "number",
+     "minimum": 10,
+     "maximum": 2000
+    }
+   }
+  }
+ }
+}

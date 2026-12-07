@@ -1,0 +1,30 @@
+{
+  "name": "maincharacter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Main character editor: movement, dodge, hitbox, hands and gun grips, sprites. REST API + MCP.",
+  "scripts": {
+    "test": "vitest run",
+    "build:web": "esbuild web/src/main.ts --bundle --format=esm --outfile=web/app.js --sourcemap",
+    "serve": "tsx server/index.ts",
+    "mcp": "tsx server/mcp.ts",
+    "typecheck": "tsc --noEmit",
+    "export": "tsx tools/export-characters.ts",
+    "clean-sprites": "tsx tools/clean-sprites.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "ajv": "^8.20.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^7.0.0",
+    "zod": "^4.6.7"
+  }
+}
