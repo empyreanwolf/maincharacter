@@ -3,7 +3,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 /** MCP front-end for the maincharacter API. Character edits are PROPOSALS: nothing is saved until a human accepts in the editor.
- *  The cutout tools write the cutout files directly (see the ledger ruling). With `remote: true` (the HTTP server) no tool reads or writes a path on this machine. */
+ *  Cutout edits are proposals too (set_cutout); import_view, chop_character (first chop only) and generate_views only add pictures and first guesses. With `remote: true` (the HTTP server) no tool reads or writes a path on this machine. */
 export function buildMcp(api: string, opts: { remote?: boolean } = {}): McpServer {
   const call = async (path: string, method = "GET", body?: unknown) => {
     const r = await fetch(api + path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -39,9 +39,9 @@ export function buildMcp(api: string, opts: { remote?: boolean } = {}): McpServe
   if (opts.remote) s.tool("import_view", importDesc + " Send the PNG as base64.", { id, view, png_b64: z.string() }, async ({ id, view, png_b64 }) => out(await raw(`/cutouts/${id}/views/${view}`, "PUT", Buffer.from(png_b64, "base64"))));
   else s.tool("import_view", importDesc + " Reads a PNG from disk.", { id, view, path: z.string() },
     async ({ id, view, path }) => { const { readFileSync } = await import("node:fs"); return out(await raw(`/cutouts/${id}/views/${view}`, "PUT", readFileSync(path))); });
-  s.tool("chop_character", "Auto-chop an imported view into 10 body parts with joints. Returns the parts and warnings; the user can drag joints in the editor.", { id, view }, async ({ id, view }) => out(await call(`/cutouts/${id}/chop?view=${view}`, "POST")));
+  s.tool("chop_character", "Auto-chop an imported view into 10 body parts with joints. Returns the parts and warnings. Refuses a view that already has parts (it could hold the user's hand edits): use set_cutout to propose changes.", { id, view }, async ({ id, view }) => out(await call(`/cutouts/${id}/chop?view=${view}&keep=1`, "POST")));
   s.tool("generate_views", "Generate another view from the front view with the image AI (needs GEMINI_API_KEY on the server).", { id, view }, async ({ id, view }) => out(await call(`/cutouts/${id}/generate-views?view=${view}`, "POST")));
-  s.tool("set_cutout", "Save the cutout JSON (parts, joints, animation numbers). Writes only the cutout, never the character stats.", { id, cutout: ch }, async ({ id, cutout }) => out(await call(`/cutouts/${id}`, "PUT", cutout)));
+  s.tool("set_cutout", "PROPOSE a new cutout JSON (parts, joints, animation numbers). Validated, then shown in the editor with what changes; nothing is saved until the user accepts.", { id, cutout: ch, note: z.string().optional() }, async ({ id, cutout, note }) => out(await call(`/cutouts/${id}/propose`, "POST", { cutout, note })));
   s.tool("get_cutout", "Get a character's cutout JSON (views, parts, pivots, animation numbers).", { id }, async ({ id }) => out(await call(`/cutouts/${id}`)));
   s.tool("get_animation", "Get the generated keyframes for one animation and direction. Names: idle, walk, run, crawl, dodge, hurt, death, attack_melee.", { id, name: z.enum(["idle", "walk", "run", "crawl", "dodge", "hurt", "death", "attack_melee"]), dir }, async ({ id, name, dir }) => out(await call(`/cutouts/${id}/animation?name=${name}&dir=${dir}`)));
   s.tool("check_cutout", "Check a cutout: joint gaps, missing views, weapon arm reach.", { id }, async ({ id }) => out(await call(`/cutouts/${id}/check`)));

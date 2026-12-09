@@ -24,3 +24,7 @@ Set `GEMINI_API_KEY` where `npm run serve` runs to turn on view generation. The 
 
 ## What the tools change
 Cutout tools (`import_view`, `chop_character`, `generate_views`, `set_cutout`) write only the cutout files in `cutouts/<id>/`. Character stats still go through `propose_character`, which waits for you to accept in the editor.
+
+## Changes are proposals
+
+`set_cutout` does not save. It validates the cutout and queues a proposal; the editor's Cutout tab shows what changes (e.g. `front/head pivot`, `walk numbers`) with Accept / Reject. `chop_character` refuses a view that already has parts, so hand edits are never overwritten. Without `MCP_TOKEN`, the HTTP server only answers requests addressed to localhost.

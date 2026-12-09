@@ -61,6 +61,16 @@ with sync_playwright() as p:
     f1 = pg.evaluate("document.getElementById('cutPreview').toDataURL()"); pg.wait_for_timeout(250); f2 = pg.evaluate("document.getElementById('cutPreview').toDataURL()")
     check(f1 != f2, "walk preview animates")
     check(pg.locator("#cutout .checks .cut-ok").count() == 1, "checks are shown")
+    # a proposal from "Claude" shows up with what it changes, and accepting saves it
+    cur = api("/cutouts/ranger"); nxt = json.loads(json.dumps(cur)); nxt["params"] = {"walk": {"cycle": 0.77, "swing": 0.5, "bob": 1, "lean": 0}}
+    api("/cutouts/ranger/propose", "POST", {"cutout": nxt, "note": "nudge"}); pg.wait_for_selector("#cutout .cut-prop", timeout=9000)
+    check("walk numbers" in pg.locator("#cutout .cut-prop").inner_text(), "cutout proposal shows what changes")
+    pg.locator("#cutout .cut-prop button", has_text="Accept").click(); pg.wait_for_timeout(700)
+    check(api("/cutouts/ranger")["params"]["walk"]["cycle"] == 0.77, "accepting a cutout proposal saves it")
+    # picking another character while the tab is open switches the cutout
+    pg.locator(".item", has_text="Scout").click(); pg.wait_for_function("document.querySelector('#cutout .hint').textContent.includes('Scout')", timeout=5000)
+    check(True, "cutout tab follows the picked character")
+    pg.locator(".item", has_text="Ranger").click(); pg.wait_for_function("document.querySelector('#cutout .hint').textContent.includes('Ranger')", timeout=5000)
     pg.click("#cutout button.pri"); pg.wait_for_function("document.querySelector('#cutout .cut-status').textContent.startsWith('exported')", timeout=8000)
     check(True, "export button works")
     pg.screenshot(path="/tmp/mc_cutout.png")

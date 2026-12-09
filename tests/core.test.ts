@@ -34,6 +34,12 @@ describe("characters", () => {
     const d = derive(ranger()); expect(d.dodge_distance).toBe(90); expect(d.seconds_to_cross_1000px.walk).toBeCloseTo(7.14, 1);
     expect(derive(scout()).seconds_to_cross_1000px.run).toBeLessThan(d.seconds_to_cross_1000px.run);
   });
+  it("the schema wants a muzzle on guns and a tip on melee weapons", () => {
+    const ok = new Ajv({ allErrors: true, strict: false }).compile(schema); const c: any = ranger();
+    delete c.guns[0].muzzle; expect(ok(c)).toBe(false);
+    c.guns[0] = { id: "sword", kind: "melee", grip: [10, 20] }; expect(ok(c)).toBe(false);
+    c.guns[0] = { id: "sword", kind: "melee", grip: [10, 20], tip: [30, 18], arc: 90 }; expect(ok(c)).toBe(true);
+  });
   it("old guns without kind still validate as gun", () => {
     for (const c of allPresets()) { expect(c.guns.every((g) => g.kind === undefined)).toBe(true); expect(validate(c)).toEqual([]); expect(rigCheck(c).ok).toBe(true); }
     const c: any = ranger(); delete c.guns[0].muzzle; expect(validate(c).join("\n")).toContain("/guns/0/muzzle must be [x, y]");

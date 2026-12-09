@@ -229,6 +229,26 @@
       "minimum": 10,
       "maximum": 270
      }
+    },
+    "if": {
+     "properties": {
+      "kind": {
+       "const": "melee"
+      }
+     },
+     "required": [
+      "kind"
+     ]
+    },
+    "then": {
+     "required": [
+      "tip"
+     ]
+    },
+    "else": {
+     "required": [
+      "muzzle"
+     ]
     }
    }
   },

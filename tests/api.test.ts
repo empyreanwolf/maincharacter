@@ -13,6 +13,7 @@ import { ranger } from "../src/index.js";
 import { CutoutStore } from "../server/cutout-store.js";
 import { encodePng, decodePng } from "../server/png.js";
 import { figure } from "./helpers.js";
+import { geminiGenerator } from "../server/viewgen.js";
 
 let base = ""; let srv: ReturnType<typeof makeServer>;
 const j = async (path: string, method = "GET", body?: unknown) => { const r = await fetch(base + path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) as any }; };
@@ -98,6 +99,29 @@ describe("cutout api", () => {
   });
   it("remembers how big each view image is", async () => {
     expect(((await (await fetch(cb + "/cutouts/ranger")).json()) as any).views.front.size).toEqual([80, 80]);
+  });
+  it("keeps a proposed cutout aside until it is accepted, and says what changes", async () => {
+    const before = await (await fetch(cb + "/cutouts/ranger")).json() as any, next = JSON.parse(JSON.stringify(before)); next.views.front.parts.find((p: any) => p.name === "head").pivot = [30, 14]; next.params = { walk: { cycle: 0.9, swing: 0.5, bob: 1, lean: 0 } };
+    const post = (b: unknown, id = "ranger") => fetch(cb + `/cutouts/${id}/propose`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
+    const r = await post({ cutout: next, note: "wider walk" }); expect(r.status).toBe(201); const p = await r.json() as any;
+    expect(p.changes).toEqual(expect.arrayContaining(["front/head pivot", "walk numbers"]));
+    expect(((await (await fetch(cb + "/cutouts/ranger")).json()) as any).views.front.parts.find((q: any) => q.name === "head").pivot).toEqual(before.views.front.parts.find((q: any) => q.name === "head").pivot);
+    const list = await (await fetch(cb + "/cutout-proposals")).json() as any[]; expect(list.map((x) => x.id)).toContain(p.id);
+    expect((await fetch(cb + `/cutout-proposals/${p.id}/accept`, { method: "POST" })).status).toBe(200);
+    expect(((await (await fetch(cb + "/cutouts/ranger")).json()) as any).views.front.parts.find((q: any) => q.name === "head").pivot).toEqual([30, 14]);
+    const p2 = await (await post({ cutout: before })).json() as any; expect((await fetch(cb + `/cutout-proposals/${p2.id}/reject`, { method: "POST" })).status).toBe(200);
+    expect(((await (await fetch(cb + "/cutouts/ranger")).json()) as any).views.front.parts.find((q: any) => q.name === "head").pivot).toEqual([30, 14]);
+    expect((await post({ cutout: { ...next, character: "scout" } })).status).toBe(400); next.views.front.parts[0].name = "../x"; expect((await post({ cutout: next })).status).toBe(400);
+    expect((await fetch(cb + "/cutout-proposals/p99/accept", { method: "POST" })).status).toBe(404);
+  });
+  it("chop with keep=1 never overwrites parts that are already there", async () => {
+    const r = await fetch(cb + "/cutouts/ranger/chop?view=front&keep=1", { method: "POST" }); expect(r.status).toBe(400); expect(((await r.json()) as any).error).toContain("already has parts");
+  });
+  it("hides the image-AI key even when the service echoes it back", async () => {
+    const key = "sk-echo-me"; const g = geminiGenerator({ GEMINI_API_KEY: key }, (async () => ({ ok: false, status: 403, text: async () => `bad key ${key}`, json: async () => ({}) })) as any)!;
+    const [s, b] = await start(g); await put(b, "/cutouts/ranger/views/front", png);
+    const r = await fetch(b + "/cutouts/ranger/generate-views?view=side", { method: "POST" }); const text = await r.text(); s.close();
+    expect(r.status).toBe(400); expect(text).toContain("403"); expect(text).not.toContain(key);
   });
   it("answers bad input with 400/404 and clear text", async () => {
     await put(cb, "/cutouts/scout/views/side", encodePng({ w: 32, h: 32, data: new Uint8Array(32 * 32 * 4) }));

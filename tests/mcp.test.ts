@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
+import { request } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { makeServer } from "../server/api.js";
@@ -35,6 +36,12 @@ describe("cutout mcp tools", () => {
     expect(JSON.parse((await call("get_animation", { id: "ranger", name: "run", dir: "ne" })).text).tracks).toHaveLength(10);
     expect(JSON.parse((await call("check_cutout", { id: "ranger" })).text).ok).toBe(true);
   });
+  it("proposes cutout changes instead of saving them, and never re-chops over existing parts", async () => {
+    const cur = JSON.parse((await call("get_cutout", { id: "ranger" })).text); const next = JSON.parse(JSON.stringify(cur)); next.views.front.parts[0].pivot = [9, 9];
+    const pr = await call("set_cutout", { id: "ranger", cutout: next, note: "try this" }); expect(pr.err).toBe(false); expect(JSON.parse(pr.text).id).toMatch(/^c\d+$/);
+    expect(JSON.parse((await call("get_cutout", { id: "ranger" })).text).views.front.parts[0].pivot).toEqual(cur.views.front.parts[0].pivot);
+    const again = await call("chop_character", { id: "ranger", view: "front" }); expect(again.err).toBe(true); expect(again.text).toContain("already has parts");
+  });
   it("reports errors as tool errors", async () => {
     const r = await call("chop_character", { id: "ranger", view: "back" }); expect(r.err).toBe(true); expect(r.text).toContain("upload it first");
     expect((await call("import_view", { id: "ranger", view: "front", path: "/no/such/file.png" })).err).toBe(true);
@@ -59,6 +66,11 @@ describe("mcp over http", () => {
     expect((await post(u)).status).toBe(401); expect((await post(u, "wrong")).status).toBe(401);
     const r = await post(u, "secret"); expect(r.status).toBe(200); expect(JSON.stringify(await r.json())).toContain("maincharacter");
     s.close();
+  });
+  it("without a token it only answers requests addressed to localhost", async () => {
+    const s = startHttp(api, 0); await new Promise((ok) => s.once("listening", ok)); const port = (s.address() as AddressInfo).port;
+    const status = (host: string) => new Promise<number>((ok) => { const r = request({ host: "127.0.0.1", port, path: "/mcp", method: "POST", headers: { host, "content-type": "application/json", accept: "application/json, text/event-stream" } }, (res) => { res.resume(); ok(res.statusCode ?? 0); }); r.end(JSON.stringify(init)); });
+    expect(await status("evil.example.com")).toBe(403); expect(await status(`localhost:${port}`)).toBe(200); s.close();
   });
   it("serves without a token only when none is set", async () => {
     const s = startHttp(api, 0); await new Promise((ok) => s.once("listening", ok)); const u = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
