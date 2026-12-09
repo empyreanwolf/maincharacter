@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "id": "phantom",
+  "name": "Phantom",
+  "sprites": {
+    "dir": "all/player",
+    "size": 64
+  },
+  "movement": {
+    "walk": 150,
+    "run": 255,
+    "crawl": 95,
+    "accel": 3000,
+    "brake": 4000
+  },
+  "health": {
+    "half_hearts": 8
+  },
+  "dodge": {
+    "charges": 3,
+    "recharge": 2.2,
+    "speed": 980,
+    "time": 0.26,
+    "invincible": 0.45
+  },
+  "hitbox": {
+    "radius": 14
+  },
+  "rig": {
+    "shoulder": [
+      0,
+      3
+    ],
+    "arm": 12
+  },
+  "guns": [
+    {
+      "id": "pistol",
+      "grip": [
+        10,
+        21
+      ],
+      "muzzle": [
+        30,
+        10
+      ]
+    },
+    {
+      "id": "rifle",
+      "grip": [
+        13,
+        18
+      ],
+      "muzzle": [
+        31,
+        14
+      ]
+    },
+    {
+      "id": "shotgun",
+      "grip": [
+        11,
+        17
+      ],
+      "muzzle": [
+        31,
+        12
+      ]
+    },
+    {
+      "id": "smg",
+      "grip": [
+        10,
+        21
+      ],
+      "muzzle": [
+        31,
+        15
+      ]
+    },
+    {
+      "id": "heavy_cannon",
+      "grip": [
+        11,
+        16
+      ],
+      "muzzle": [
+        30,
+        16
+      ]
+    }
+  ],
+  "default_gun": "pistol",
+  "noise": {
+    "walk": 90,
+    "run": 260,
+    "crawl": 0
+  },
+  "pickup": {
+    "magnet_range": 100,
+    "collect_range": 26,
+    "magnet_speed": 340
+  },
+  "skills": {
+    "cover_bonus": 0.35,
+    "blurb": "Long dodges that cross a clearing, and the grass hides it better."
+  }
+}

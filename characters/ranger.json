@@ -7,7 +7,7 @@
     "size": 64
   },
   "movement": {
-    "walk": 200,
+    "walk": 140,
     "run": 240,
     "crawl": 70,
     "accel": 2600,
@@ -37,8 +37,8 @@
     {
       "id": "pistol",
       "grip": [
-        8,
-        16
+        10,
+        21
       ],
       "muzzle": [
         30,
@@ -100,5 +100,9 @@
     "magnet_range": 100,
     "collect_range": 26,
     "magnet_speed": 340
+  },
+  "skills": {
+    "reload_pct": 25,
+    "blurb": "Steady hands: reloads a quarter faster. The all-rounder."
   }
 }

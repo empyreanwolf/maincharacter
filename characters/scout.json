@@ -100,5 +100,10 @@
     "magnet_range": 100,
     "collect_range": 26,
     "magnet_speed": 340
+  },
+  "skills": {
+    "fire_rate_pct": 10,
+    "cover_bonus": 0.1,
+    "blurb": "Fastest on foot, three dodges, but thin. Shoots a little quicker."
   }
 }

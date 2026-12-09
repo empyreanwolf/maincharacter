@@ -19,4 +19,10 @@ export interface Character {
   default_gun: string;
   noise: { walk: number; run: number; crawl: number };
   pickup: { magnet_range: number; collect_range: number; magnet_speed: number };
+  /** What this class is good at, on top of its numbers. All optional; 0 means no effect.
+   *  armor_pct: share of incoming damage shrugged off. cover_bonus: extra hiding in tall grass.
+   *  reload_pct / fire_rate_pct / damage_pct: weapon handling, whatever gun is carried.
+   *  blurb: one line for the character screen. */
+  skills?: { armor_pct?: number; cover_bonus?: number; reload_pct?: number;
+             fire_rate_pct?: number; damage_pct?: number; blurb?: string };
 }

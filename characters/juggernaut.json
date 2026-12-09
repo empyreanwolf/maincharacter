@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "id": "juggernaut",
+  "name": "Juggernaut",
+  "sprites": {
+    "dir": "all/player",
+    "size": 64
+  },
+  "movement": {
+    "walk": 115,
+    "run": 185,
+    "crawl": 60,
+    "accel": 2000,
+    "brake": 3000
+  },
+  "health": {
+    "half_hearts": 16
+  },
+  "dodge": {
+    "charges": 1,
+    "recharge": 4.0,
+    "speed": 520,
+    "time": 0.14,
+    "invincible": 0.35
+  },
+  "hitbox": {
+    "radius": 14
+  },
+  "rig": {
+    "shoulder": [
+      0,
+      3
+    ],
+    "arm": 12
+  },
+  "guns": [
+    {
+      "id": "pistol",
+      "grip": [
+        10,
+        21
+      ],
+      "muzzle": [
+        30,
+        10
+      ]
+    },
+    {
+      "id": "rifle",
+      "grip": [
+        13,
+        18
+      ],
+      "muzzle": [
+        31,
+        14
+      ]
+    },
+    {
+      "id": "shotgun",
+      "grip": [
+        11,
+        17
+      ],
+      "muzzle": [
+        31,
+        12
+      ]
+    },
+    {
+      "id": "smg",
+      "grip": [
+        10,
+        21
+      ],
+      "muzzle": [
+        31,
+        15
+      ]
+    },
+    {
+      "id": "heavy_cannon",
+      "grip": [
+        11,
+        16
+      ],
+      "muzzle": [
+        30,
+        16
+      ]
+    }
+  ],
+  "default_gun": "pistol",
+  "noise": {
+    "walk": 150,
+    "run": 400,
+    "crawl": 0
+  },
+  "pickup": {
+    "magnet_range": 100,
+    "collect_range": 26,
+    "magnet_speed": 340
+  },
+  "skills": {
+    "armor_pct": 35,
+    "damage_pct": 10,
+    "blurb": "Sixteen half hearts and armour that shrugs off a third of every hit. Slow."
+  }
+}

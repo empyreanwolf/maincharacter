@@ -269,6 +269,34 @@
      "maximum": 2000
     }
    }
+  },
+  "skills": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "armor_pct": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 60
+    },
+    "cover_bonus": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "reload_pct": {
+     "type": "number"
+    },
+    "fire_rate_pct": {
+     "type": "number"
+    },
+    "damage_pct": {
+     "type": "number"
+    },
+    "blurb": {
+     "type": "string"
+    }
+   }
   }
  }
 }
