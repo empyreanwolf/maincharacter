@@ -3,3 +3,5 @@ dist/
 web/app.js
 web/app.js.map
 .vite/
+.superpowers/
+export/

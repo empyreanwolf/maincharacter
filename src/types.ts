@@ -3,7 +3,10 @@ export type Vec = [number, number];
 export interface GunMount {
   id: string;           // e.g. "pistol"; the gun's held sprite is gun_<id>_held.png (32 x 32)
   grip: Vec;            // where the hand holds it, in that 32 x 32 sprite (pixels from the top-left)
-  muzzle: Vec;          // where bullets leave, same coordinates
+  muzzle?: Vec;         // guns: where bullets leave, same coordinates
+  kind?: "gun" | "melee"; // missing means "gun"
+  tip?: Vec;            // melee: the blade tip, same coordinates
+  arc?: number;         // melee: swing arc in degrees (default 120)
 }
 export interface Character {
   schema: 1;

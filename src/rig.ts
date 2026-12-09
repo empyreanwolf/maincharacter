@@ -8,12 +8,25 @@ export function gunPose(c: Character, g: GunMount, aim: number) {
   const hand: Vec = [c.rig.shoulder[0] + Math.cos(aim) * c.rig.arm, c.rig.shoulder[1] + Math.sin(aim) * c.rig.arm];
   const angle = left ? aim - Math.PI : aim;
   const sx = left ? -1 : 1;
-  const local: Vec = [(g.muzzle[0] - g.grip[0]) * sx, g.muzzle[1] - g.grip[1]];
+  const mz = g.muzzle ?? g.grip;
+  const local: Vec = [(mz[0] - g.grip[0]) * sx, mz[1] - g.grip[1]];
   const r = rot(local, angle);
   const muzzle: Vec = [hand[0] + r[0], hand[1] + r[1]];
   const tail = rot([(0 - g.grip[0]) * sx, 0], angle); // back of the sprite along the barrel
   const back: Vec = [hand[0] + tail[0], hand[1] + tail[1]];
   return { hand, angle, flip: left, muzzle, back };
+}
+
+/** Melee weapon: the hand stays at the shoulder orbit, the blade sweeps `arc` degrees centred on the aim as swing goes 0..1. */
+export function meleePose(c: Character, g: GunMount, aim: number, swing: number) {
+  const arc = ((g.arc ?? 120) * Math.PI) / 180;
+  const a = aim + (swing - 0.5) * arc;
+  const hand: Vec = [c.rig.shoulder[0] + Math.cos(aim) * c.rig.arm, c.rig.shoulder[1] + Math.sin(aim) * c.rig.arm];
+  const left = Math.cos(aim) < 0, angle = left ? a - Math.PI : a, sx = left ? -1 : 1;
+  const tipV = g.tip ?? g.grip;
+  const r = rot([(tipV[0] - g.grip[0]) * sx, tipV[1] - g.grip[1]], angle);
+  const t = rot([(0 - g.grip[0]) * sx, 0], angle);
+  return { hand, angle: a, flip: left, tip: [hand[0] + r[0], hand[1] + r[1]] as Vec, back: [hand[0] + t[0], hand[1] + t[1]] as Vec };
 }
 
 export interface RigIssue { gun: string; level: "error" | "warn"; msg: string }
@@ -28,13 +41,14 @@ export function rigCheck(c: Character, step = 5): RigReport {
   if (c.rig.arm > c.sprites.size * 0.4) issues.push({ gun: "", level: "warn", msg: `arm ${c.rig.arm} is long for a ${c.sprites.size} px body: the gun will float away from it` });
   if (c.hitbox.radius > half) issues.push({ gun: "", level: "warn", msg: `hitbox radius ${c.hitbox.radius} is bigger than the sprite` });
   for (const g of c.guns) {
-    for (const [name, v] of [["grip", g.grip], ["muzzle", g.muzzle]] as const)
+    const melee = g.kind === "melee"; const end = (melee ? g.tip : g.muzzle) ?? g.grip; const endName = melee ? "tip" : "muzzle";
+    for (const [name, v] of [["grip", g.grip], [endName, end]] as const)
       if (v[0] < 0 || v[1] < 0 || v[0] > 32 || v[1] > 32) issues.push({ gun: g.id, level: "error", msg: `${name} ${v[0]},${v[1]} is outside the 32 x 32 gun sprite` });
-    if (g.muzzle[0] <= g.grip[0]) issues.push({ gun: g.id, level: "error", msg: "muzzle must be in front of the grip (greater x)" });
+    if (end[0] <= g.grip[0]) issues.push({ gun: g.id, level: "error", msg: `${endName} must be in front of the grip (greater x)` });
     let mn = Infinity, mx = 0;
-    for (let d = 0; d < 360; d += step) {
-      const p = gunPose(c, g, (d * Math.PI) / 180);
-      const dist = Math.hypot(p.muzzle[0] - sx, p.muzzle[1] - sy);
+    for (let d = 0; d < 360; d += step) for (const sw of melee ? [0, 0.5, 1] : [0]) {
+      const p = melee ? meleePose(c, g, (d * Math.PI) / 180, sw) : gunPose(c, g, (d * Math.PI) / 180); const e = "tip" in p ? p.tip : p.muzzle;
+      const dist = Math.hypot(e[0] - sx, e[1] - sy);
       mn = Math.min(mn, dist); mx = Math.max(mx, dist);
     }
     reach[g.id] = { min: Math.round(mn * 10) / 10, max: Math.round(mx * 10) / 10 };

@@ -10,7 +10,12 @@ fieldset{border:1px solid #2a313b;border-radius:8px;margin:0 0 10px;padding:8px 
 .inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hint{color:#8a96a6;font-size:12px;margin:4px 0}canvas{background:#2a5a2a;border-radius:8px;image-rendering:pixelated;max-width:100%}
 .ok{color:#7d7}.err{color:#f88}.warn{color:#fc6}#status{margin-left:auto}.banner{background:#33290f;border:1px solid #f2b84b;border-radius:8px;padding:8px;margin-bottom:10px}
 table{width:100%;border-collapse:collapse}td{padding:2px 4px;border-bottom:1px solid #2a313b}
+[hidden]{display:none!important}#cutout{grid-column:2/-1}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0}.slot{border:1px solid #2a313b;border-radius:8px;padding:6px;display:grid;gap:4px}.slot.sel{outline:1px solid #f2b84b}.slot input{max-width:100%;font-size:11px}
+.cut-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.stage{position:relative;display:inline-block;background:#222;line-height:0}.stage-img{image-rendering:pixelated;display:block}
+.box{position:absolute;border:1px solid rgba(120,200,255,.6);pointer-events:none}.handle{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;background:#6cf;border:1px solid #111;cursor:nwse-resize;touch-action:none}.joint{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#f2b84b;border:2px solid #111;cursor:grab;touch-action:none}
+#cutPreview{width:320px;height:320px}.cut-issue{font-size:12px;margin:2px 0}.cut-status.ok{color:#7d7}.cut-status.err{color:#f88}.cut-status.warn{color:#fc6}
 </style></head><body>
-<header><b>Main Character</b><button id="bNew">New</button><button id="bSave" class="pri">Save</button><button id="bDel" class="danger">Delete</button><span id="status"></span></header>
-<main><aside id="list"></aside><section id="form"></section><section id="side"></section></main>
+<header><b>Main Character</b><button id="bNew">New</button><button id="bSave" class="pri">Save</button><button id="bDel" class="danger">Delete</button><button id="bCutout">Cutout</button><span id="status"></span></header>
+<main><aside id="list"></aside><section id="form"></section><section id="side"></section><section id="cutout" hidden></section></main>
 <script type="module" src="app.js"></script></body></html>

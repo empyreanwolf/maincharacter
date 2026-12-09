@@ -33,7 +33,11 @@ export function validate(x: unknown): string[] {
       if (typeof gm?.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(gm.id)) e.push(`/guns/${i}/id invalid`);
       else if (seen.has(gm.id)) e.push(`/guns/${i}/id "${gm.id}" is listed twice`); else seen.add(gm.id);
       if (!vec(gm?.grip)) e.push(`/guns/${i}/grip must be [x, y]`);
-      if (!vec(gm?.muzzle)) e.push(`/guns/${i}/muzzle must be [x, y]`);
+      if (gm?.kind !== undefined && gm.kind !== "gun" && gm.kind !== "melee") e.push(`/guns/${i}/kind must be "gun" or "melee"`);
+      if (gm?.kind === "melee") {
+        if (!vec(gm.tip)) e.push(`/guns/${i}/tip must be [x, y]`);
+        if (gm.arc !== undefined && !num(gm.arc, 10, 270)) e.push(`/guns/${i}/arc must be a number from 10 to 270`);
+      } else if (!vec(gm?.muzzle)) e.push(`/guns/${i}/muzzle must be [x, y]`);
     });
     if (!c.guns.some((gm) => gm.id === c.default_gun)) e.push(`/default_gun "${c.default_gun}" is not in guns`);
   }
